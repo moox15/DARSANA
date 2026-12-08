@@ -438,10 +438,6 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
             const persistPosition = (e: any, offsetX = 0, offsetY = 0) => {
               updateItems(old => old.map(x => x.id === item.id ? { ...x, x: e.target.x() - offsetX, y: e.target.y() - offsetY } : x));
             };
-            if (item.tool === 'sticky') return <Group {...common} x={item.x || 0} y={item.y || 0} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)} onDblClick={() => { const value = window.prompt(t('عدّل الملاحظة','Edit note'), item.text || ''); if (value !== null) { snapshot(); updateItems(old => old.map(x => x.id === item.id ? { ...x, text: value } : x)); } }}>
-              <Rect width={170} height={110} fill={item.color} stroke="#d9c98a" strokeWidth={1} shadowColor="#000" shadowBlur={5} shadowOpacity={0.12} cornerRadius={3}/>
-              <KonvaText x={12} y={12} width={146} height={88} text={item.text || ''} fill="#26332d" fontSize={16} wrap="word" />
-            </Group>;
             if (item.emoji) return <KonvaText {...common} x={item.x || 0} y={item.y || 0} text={item.text || '⭐'} fontSize={item.width || 42} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)} />;
             if (item.tool === 'shape' && item.shape === 'rect') return <Rect {...common} x={item.x || 0} y={item.y || 0} width={110} height={70} stroke={item.color} strokeWidth={item.width} cornerRadius={8} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)} />;
             if (item.tool === 'shape' && item.shape === 'circle') return <Circle {...common} x={(item.x || 0) + 45} y={(item.y || 0) + 35} radius={38} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e, 45, 35)} />;
