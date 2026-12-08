@@ -31,3 +31,27 @@ export type TeacherAccount = { id: number; full_name: string; email: string; pla
 export async function getTeacherAccount(token: string): Promise<TeacherAccount> {
   return apiRequest<TeacherAccount>('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
 }
+
+export type AdminOverview = {
+  total_teachers: number;
+  active_subscriptions: number;
+  pending_payments: number;
+  approved_revenue_egp: number;
+  total_quizzes: number;
+  total_attempts: number;
+};
+export type AdminTeacher = {
+  id: number;
+  full_name: string;
+  email: string;
+  phone: string;
+  plan: Plan;
+  expires_at: string | null;
+  created_at: string;
+};
+export async function getAdminOverview(token: string): Promise<AdminOverview> {
+  return apiRequest<AdminOverview>('/api/admin/overview', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function getAdminTeachers(token: string): Promise<AdminTeacher[]> {
+  return apiRequest<AdminTeacher[]>('/api/admin/teachers', { headers: { Authorization: 'Bearer ' + token } });
+}
