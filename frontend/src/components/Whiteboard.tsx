@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save } from 'lucide-react';
 import { Stage, Layer, Line, Text as KonvaText } from 'react-konva';
 import type Konva from 'konva';
+import type { Plan } from '../subscriptionApi';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
