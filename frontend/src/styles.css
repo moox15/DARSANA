@@ -177,3 +177,5 @@
 @media(max-width:650px){.subscription-plans{grid-template-columns:1fr}.subscription-fields{grid-template-columns:1fr}.subscription-fields .wide{grid-column:auto}.subscription-current,.admin-payment-row{align-items:flex-start;flex-direction:column}.cash-number{align-items:flex-start;flex-direction:column}}
 
 .subscription-plan button:disabled{opacity:.55;cursor:not-allowed}
+
+.pending-payment{color:#9b6b24!important;font-weight:700}
