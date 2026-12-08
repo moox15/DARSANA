@@ -126,10 +126,10 @@ export default function SupportCenter({ mode, token }: Props) {
       </div>
     </div>
     {admin && stats && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(125px,1fr))', gap: 10, marginBottom: 14 }}>
-      {[['مفتوحة',stats.open],['بانتظار المدرس',stats.waiting_teacher],['عاجلة',stats.urgent],['غير مقروءة',stats.unread],['تم حلها',stats.resolved]].map(([label,value]) => <div key={String(label)} style={{ ...panel, padding: 13 }}><div style={muted}>{label}</div><b style={{ fontSize: 23 }}>{value}</b></div>)}
+      {[['مفتوحة',stats.open],['بانتظار المدرس',stats.waiting_teacher],['عاجلة',stats.urgent],['غير مقروءة',stats.unread],['تم حلها',stats.resolved],['متوسط أول رد',stats.average_response_minutes === null ? '—' : stats.average_response_minutes + ' د']].map(([label,value]) => <div key={String(label)} style={{ ...panel, padding: 13 }}><div style={muted}>{label}</div><b style={{ fontSize: 23 }}>{value}</b></div>)}
     </div>}
     {error && <div style={{ ...panel, color: '#b42318', marginBottom: 12 }}>{error}</div>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 0.8fr) minmax(300px, 1.5fr)', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: window.innerWidth < 760 ? '1fr' : 'minmax(240px, 0.8fr) minmax(300px, 1.5fr)', gap: 14 }}>
       <div style={{ ...panel, minHeight: 430 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><b>{admin ? 'كل المحادثات' : 'محادثاتي'}</b>
           {!admin && <button style={{ ...btn, padding: '8px 10px' }} onClick={() => setCreating(v => !v)}><Plus size={15}/> محادثة جديدة</button>}
