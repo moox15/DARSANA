@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import SupportCenter from './SupportCenter';
-import { Activity, BookOpen, Check, CreditCard, GraduationCap, LayoutDashboard, LogOut, MessageCircle, RefreshCw, ShieldCheck, Users, X } from 'lucide-react';
+import { Activity, BookOpen, Check, CreditCard, GraduationCap, LayoutDashboard, LogOut, MessageCircle, RefreshCw, ShieldCheck, Users, X, Sparkles } from 'lucide-react';
 import {
   getAdminPaymentRequests, reviewPaymentRequest, loginAdmin,
   getAdminOverview, getAdminTeachers, getAdminTrialRequests, reviewTrialRequest, assignTeacherPlan,
@@ -8,7 +8,7 @@ import {
   type AdminPaymentRequest, type AdminOverview, type AdminTeacher, type AdminTrialRequest, type AdminWelcomeTrial,
 } from '../subscriptionApi';
 
-type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'support';
+type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'welcome' | 'support';
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7e9ee', borderRadius: 16, padding: 18 };
 const button: React.CSSProperties = { border: '1px solid #dce1e8', background: '#fff', borderRadius: 10, padding: '9px 13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7, color: '#243044', fontWeight: 600 };
 const muted: React.CSSProperties = { color: '#687386', fontSize: 13 };
