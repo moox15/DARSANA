@@ -34,7 +34,7 @@ npm run preview
 
 ## Current scope and honest limitations
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, and backend APIs are not implemented yet.
-- Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile.
+- Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile. Teachers can also trigger an immediate save with the Save now control or Ctrl/Cmd+S; leaving the board through its back control waits for a successful save.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
 - Teachers can export a portable JSON backup and restore it later. Imported backups are validated before replacing the current lesson.
 - New lessons receive a distinct title when the entered title already exists, avoiding accidental overwrites in the local library. Renaming also checks for duplicate names and moves the stored lesson record in one IndexedDB transaction.
