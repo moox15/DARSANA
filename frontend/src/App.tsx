@@ -7,7 +7,7 @@ import SubscriptionPage from './components/SubscriptionPage';
 import AdminSubscriptionsPage from './components/AdminSubscriptionsPage';
 import AuthPage from './components/AuthPage';
 import SupportCenter from './components/SupportCenter';
-import { getSubscription, getTeacherAccount, type Plan } from './subscriptionApi';
+import { getSubscription, getTeacherAccount, getTeacherSupportUnread, type Plan } from './subscriptionApi';
 
 type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions' | 'support';
 type LocalLesson = { id: string; pages: { items?: unknown[]; background?: string }[]; activePageIndex: number; updatedAt: number };
@@ -83,7 +83,7 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
-  const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
+  const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');\n  const [supportUnread, setSupportUnread] = useState(0);
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
@@ -94,7 +94,13 @@ export default function App() {
   const [publicQuizCode, setPublicQuizCode] = useState(() => { const parts = window.location.pathname.split('/').filter(Boolean); return parts[0] === 'quiz' ? parts[1] || '' : ''; });
   useEffect(() => { const syncPath = () => { const parts = window.location.pathname.split('/').filter(Boolean); setPublicQuizCode(parts[0] === 'quiz' ? parts[1] || '' : ''); }; window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
   useEffect(() => { void refreshSubscription(); if (subscriptionToken) void getTeacherAccount(subscriptionToken).then(account => { setAccountName(account.full_name); localStorage.setItem('darsana-account-name', account.full_name); }).catch(() => setAccountName('')); }, [subscriptionToken]);
-  const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
+  useEffect(() => {
+    if (!subscriptionToken) { setSupportUnread(0); return; }
+    const refreshUnread = () => getTeacherSupportUnread(subscriptionToken).then(data => setSupportUnread(data.unread_count)).catch(() => {});
+    void refreshUnread();
+    const timer = window.setInterval(refreshUnread, 15000);
+    return () => window.clearInterval(timer);
+  }, [subscriptionToken]);\n  const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -171,8 +177,8 @@ export default function App() {
     { label: t('منشئ الاختبارات', 'Quiz Studio'), icon: WandSparkles, action: () => setView('quiz'), active: view === 'quiz' },
     { label: t('مكتبتي', 'My Library'), icon: FolderOpen, action: () => setView('library'), active: false },
     { label: t('الباقات والاشتراك', 'Plans & subscription'), icon: Sparkles, action: () => setView('subscriptions'), active: view === 'subscriptions' },
-    { label: t('مركز المساعدة', 'Help center'), icon: CircleHelp, action: () => setView('support'), active: view === 'support' },
-  ], [english, view]);
+    { label: t('مركز المساعدة', 'Help center') + (supportUnread ? ' · ' + supportUnread : ''), icon: CircleHelp, action: () => setView('support'), active: view === 'support' },
+  ], [english, view, supportUnread]);
 
   if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
