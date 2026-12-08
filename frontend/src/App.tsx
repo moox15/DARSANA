@@ -106,7 +106,7 @@ export default function App() {
   const saveSubscriptionToken = (value: string) => { localStorage.setItem('darsana-subscription-token', value); setSubscriptionToken(value); };
   const [publicQuizCode, setPublicQuizCode] = useState(() => { const parts = window.location.pathname.split('/').filter(Boolean); return parts[0] === 'quiz' ? parts[1] || '' : ''; });
   useEffect(() => { const syncPath = () => { const parts = window.location.pathname.split('/').filter(Boolean); setPublicQuizCode(parts[0] === 'quiz' ? parts[1] || '' : ''); }; window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
-  useEffect(() => { void refreshSubscription(); if (subscriptionToken) void getTeacherAccount(subscriptionToken).then(account => { setAccountName(account.full_name); localStorage.setItem('darsana-account-name', account.full_name); }).catch(() => setAccountName('')); }, [subscriptionToken]);
+  useEffect(() => { void refreshSubscription(); if (subscriptionToken) void getTeacherAccount(subscriptionToken).then(account => { setAccountName(account.full_name); localStorage.setItem('darsana-account-name', account.full_name); localStorage.setItem('darsana-account-email', account.email || ''); }).catch(() => setAccountName('')); }, [subscriptionToken]);
   useEffect(() => {
     if (!subscriptionToken) { setSupportUnread(0); return; }
     const refreshUnread = () => getTeacherSupportUnread(subscriptionToken).then(data => setSupportUnread(data.unread_count)).catch(() => {});
