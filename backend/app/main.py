@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
 from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount
+from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
@@ -48,16 +49,32 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         Base.metadata.create_all(bind=engine)
+        # Add nullable identity columns to existing deployments.
+        from sqlalchemy import inspect, text
+        inspector = inspect(engine)
+        if "subscription_accounts" in inspector.get_table_names():
+            cols = {item["name"] for item in inspector.get_columns("subscription_accounts")}
+            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP"}
+            with engine.begin() as connection:
+                for name, kind in additions.items():
+                    if name not in cols:
+                        connection.execute(text(f"ALTER TABLE subscription_accounts ADD COLUMN {name} {kind}"))
+        if "quizzes" in inspector.get_table_names():
+            cols = {item["name"] for item in inspector.get_columns("quizzes")}
+            if "account_id" not in cols:
+                with engine.begin() as connection:
+                    connection.execute(text("ALTER TABLE quizzes ADD COLUMN account_id INTEGER"))
         yield
 
     app = FastAPI(title="DARSANA API", version="0.2.0", lifespan=lifespan)
+    app.include_router(auth_router)
     origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if item.strip()]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "X-Subscription-Token"],
     )
 
     def require_quiz_owner(quiz_id: int, authorization: str | None, db: Session) -> Quiz:
@@ -232,7 +249,7 @@ def create_app() -> FastAPI:
         x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
         db: Session = Depends(get_db),
     ):
-        require_active_paid(x_subscription_token, db)
+        account = require_active_paid(x_subscription_token, db)
         for question in payload.questions:
             if question.answer >= len(question.options):
                 raise HTTPException(status_code=422, detail="Correct answer index is outside the options")
@@ -244,6 +261,7 @@ def create_app() -> FastAPI:
             title=payload.title.strip(),
             subject=payload.subject.strip(),
             share_code=code,
+            account_id=account.id,
             manage_token_hash=token_hash(owner_token),
             questions=[q.model_dump() for q in payload.questions],
         )
@@ -295,8 +313,10 @@ def create_app() -> FastAPI:
         x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
         db: Session = Depends(get_db),
     ):
-        require_active_paid(x_subscription_token, db)
-        require_quiz_owner(quiz_id, authorization, db)
+        account = require_active_paid(x_subscription_token, db)
+        quiz = require_quiz_owner(quiz_id, authorization, db)
+        if quiz.account_id is not None and quiz.account_id != account.id:
+            raise HTTPException(status_code=403, detail="This quiz belongs to another teacher")
         return db.scalars(
             select(Attempt).where(Attempt.quiz_id == quiz_id).order_by(Attempt.submitted_at.desc())
         ).all()
@@ -307,11 +327,11 @@ def create_app() -> FastAPI:
         x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
         db: Session = Depends(get_db),
     ):
-        require_active_paid(x_subscription_token, db)
+        account = require_active_paid(x_subscription_token, db)
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(status_code=401, detail="Owner token required")
         token = authorization.removeprefix("Bearer ").strip()
-        quizzes = db.scalars(select(Quiz).order_by(Quiz.created_at.desc())).all()
+        quizzes = db.scalars(select(Quiz).where(Quiz.account_id == account.id).order_by(Quiz.created_at.desc())).all()
         owned = [quiz for quiz in quizzes if secrets.compare_digest(token_hash(token), quiz.manage_token_hash)]
         summaries = []
         for quiz in owned:
