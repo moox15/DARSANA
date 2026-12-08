@@ -6,7 +6,7 @@ import PublicQuizPage from './components/PublicQuizPage';
 import SubscriptionPage from './components/SubscriptionPage';
 import AdminSubscriptionsPage from './components/AdminSubscriptionsPage';
 import AuthPage from './components/AuthPage';
-import { getSubscription, type Plan } from './subscriptionApi';
+import { getSubscription, getTeacherAccount, type Plan } from './subscriptionApi';
 
 type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions';
 type LocalLesson = { id: string; pages: { items?: unknown[]; background?: string }[]; activePageIndex: number; updatedAt: number };
@@ -81,6 +81,7 @@ export default function App() {
   const [view, setView] = useState<View>('home');
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
+  const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
@@ -90,7 +91,7 @@ export default function App() {
   const saveSubscriptionToken = (value: string) => { localStorage.setItem('darsana-subscription-token', value); setSubscriptionToken(value); };
   const [publicQuizCode, setPublicQuizCode] = useState(() => { const parts = window.location.pathname.split('/').filter(Boolean); return parts[0] === 'quiz' ? parts[1] || '' : ''; });
   useEffect(() => { const syncPath = () => { const parts = window.location.pathname.split('/').filter(Boolean); setPublicQuizCode(parts[0] === 'quiz' ? parts[1] || '' : ''); }; window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
-  useEffect(() => { void refreshSubscription(); }, [subscriptionToken]);
+  useEffect(() => { void refreshSubscription(); if (subscriptionToken) void getTeacherAccount(subscriptionToken).then(account => { setAccountName(account.full_name); localStorage.setItem('darsana-account-name', account.full_name); }).catch(() => setAccountName('')); }, [subscriptionToken]);
   const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState(false);
@@ -172,7 +173,7 @@ export default function App() {
 
   if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
-  if (!subscriptionToken) return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
+  if (window.location.pathname === '/reset-password' || !subscriptionToken) return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('مساحة عمل المدرس', 'Teacher workspace')}</small></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={18}/></button></div>
@@ -185,7 +186,7 @@ export default function App() {
         <button className={`nav-item ${view === 'quiz' ? 'active' : ''}`} onClick={() => { setView('quiz'); setMobileMenu(false); }}><WandSparkles size={18}/><span>{t('منشئ الاختبارات', 'Quiz Studio')}</span></button>
         <button className="nav-item" onClick={() => setView('home')}><Clock3 size={18}/><span>{t('أدوات الفصل', 'Classroom tools')}</span></button>
       </nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{t('محمد حسين', 'Mohamed Hussein')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div><button className="nav-item" onClick={() => { localStorage.removeItem('darsana-subscription-token'); setSubscriptionToken(''); setPlan('free'); }}><LogOut size={17}/><span>{t('تسجيل الخروج', 'Sign out')}</span></button></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{accountName || t('حساب المدرس', 'Teacher account')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div><button className="nav-item" onClick={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setPlan('free'); }}><LogOut size={17}/><span>{t('تسجيل الخروج', 'Sign out')}</span></button></div>
     </aside>
     {mobileMenu && <button className="scrim" aria-label="close menu" onClick={() => setMobileMenu(false)}/>}
     <main className="main">
