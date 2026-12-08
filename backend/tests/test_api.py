@@ -1,10 +1,12 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, Session
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import create_app
+from app.models import SubscriptionAccount, TrialRequest
 
 
 def build_client():
@@ -25,7 +27,9 @@ def build_client():
 
     app = create_app()
     app.dependency_overrides[get_db] = override_get_db
-    return TestClient(app)
+    client = TestClient(app)
+    client.test_engine = engine
+    return client
 
 
 def make_paid_token(client, monkeypatch, plan="pro"):
@@ -240,3 +244,61 @@ def test_invalid_referral_code_is_rejected():
         "password": "StrongPass123", "referral_code": "NOT-A-REAL-CODE",
     })
     assert result.status_code == 400
+
+
+
+def test_five_day_trial_request_is_one_time_even_after_rejection():
+    client = build_client()
+    account = client.post("/api/auth/register", json={
+        "full_name": "Legacy Teacher", "email": "legacy-trial@example.com", "password": "StrongPass123",
+    }).json()
+    # Simulate a legacy account that has not consumed the older 5-day trial.
+    with Session(client.test_engine) as db:
+        row = db.query(SubscriptionAccount).filter_by(email="legacy-trial@example.com").one()
+        row.trial_used = False
+        db.commit()
+
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    first = client.post("/api/subscriptions/trial-request", headers=headers)
+    assert first.status_code == 201
+    status = client.get("/api/subscriptions/me", headers=headers).json()
+    assert status["trial_request_status"] == "pending"
+    assert status["trial_used"] is True
+    assert status["trial_request_expires_at"] is not None
+
+    repeated = client.post("/api/subscriptions/trial-request", headers=headers)
+    assert repeated.status_code == 409
+
+    rejected = client.post(
+        f"/api/admin/trial-requests/{first.json()['request_id']}/reject",
+        headers={"X-Admin-Key": "test-admin-secret"},
+    )
+    assert rejected.status_code == 200
+    after_rejection = client.post("/api/subscriptions/trial-request", headers=headers)
+    assert after_rejection.status_code == 409
+
+
+def test_five_day_trial_request_expires_from_admin_review_after_five_days():
+    client = build_client()
+    account = client.post("/api/auth/register", json={
+        "full_name": "Old Trial Teacher", "email": "old-trial@example.com", "password": "StrongPass123",
+    }).json()
+    with Session(client.test_engine) as db:
+        row = db.query(SubscriptionAccount).filter_by(email="old-trial@example.com").one()
+        row.trial_used = False
+        db.add(TrialRequest(account_id=row.id, created_at=datetime.now(timezone.utc) - timedelta(days=6)))
+        db.commit()
+
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    status = client.get("/api/subscriptions/me", headers=headers).json()
+    assert status["trial_request_status"] == "pending"
+    assert datetime.fromisoformat(status["trial_request_expires_at"].replace("Z", "+00:00")) < datetime.now(timezone.utc)
+
+    admin_rows = client.get("/api/admin/trial-requests", headers={"X-Admin-Key": "test-admin-secret"})
+    assert admin_rows.status_code == 200
+    assert admin_rows.json()[0]["status"] == "expired"
+    review = client.post(
+        f"/api/admin/trial-requests/{admin_rows.json()[0]['id']}/approve",
+        headers={"X-Admin-Key": "test-admin-secret"},
+    )
+    assert review.status_code == 409
