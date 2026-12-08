@@ -69,6 +69,7 @@ class TeacherQuizSummary(BaseModel):
 
 
 class PaymentRequestCreate(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
     full_name: str = Field(min_length=2, max_length=120)
     phone: str = Field(min_length=8, max_length=32)
     plan: Literal["plus", "pro"]
@@ -93,6 +94,7 @@ class SubscriptionStatus(BaseModel):
 
 class AdminPaymentRequest(BaseModel):
     id: int
+    email: str
     full_name: str
     phone: str
     plan: str
