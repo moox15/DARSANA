@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { publishQuiz, type PublishedQuiz } from '../quizApi';
+import { getTeacherResults, publishQuiz, type ApiAttempt, type PublishedQuiz } from '../quizApi';
 import { ArrowRight, Check, CircleHelp, Download, Eye, FileQuestion, Plus, Save, Trash2, X, ClipboardList, Users, Trophy } from 'lucide-react';
 
 type Question = { id: string; prompt: string; options: string[]; answer: number };
@@ -83,7 +83,10 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
   const [resultsMode, setResultsMode] = useState(false);
   const [attemptError, setAttemptError] = useState('');
   const [publishingId, setPublishingId] = useState('');
-  const [publishedCodes, setPublishedCodes] = useState<Record<string, string>>({});
+  const [publishedCodes, setPublishedCodes] = useState<Record<string, string>>(() => JSON.parse(localStorage.getItem('darsana-published-quizzes') || '{}'));
+  const [remoteAttempts, setRemoteAttempts] = useState<Attempt[]>([]);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [remoteError, setRemoteError] = useState('');
 
   const refresh = async () => {
     setLoading(true);
@@ -94,6 +97,28 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     finally { setLoading(false); }
   };
   useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    if (!resultsMode) return;
+    let active = true;
+    const loadRemote = async () => {
+      setRemoteLoading(true); setRemoteError('');
+      try {
+        const codes = JSON.parse(localStorage.getItem('darsana-published-quizzes') || '{}') as Record<string, { share_code: string; server_id: number }>;
+        const tokens = JSON.parse(localStorage.getItem('darsana-owner-tokens') || '{}') as Record<string, string>;
+        const entries = await Promise.all(Object.entries(codes).map(async ([localId, meta]) => {
+          const token = tokens[String(meta.server_id)];
+          if (!token) return [] as Attempt[];
+          const quiz = quizzes.find(item => item.id === localId);
+          const rows: ApiAttempt[] = await getTeacherResults(meta.server_id, token);
+          return rows.map(row => ({ id: 'remote:' + row.id, quizId: localId, quizTitle: quiz?.title || t('اختبار منشور','Published quiz'), subject: quiz?.subject || '', studentName: row.student_name, score: row.score, total: row.total, submittedAt: new Date(row.submitted_at).getTime() }));
+        }));
+        if (active) setRemoteAttempts(entries.flat().sort((a,b) => b.submittedAt - a.submittedAt));
+      } catch (e) { if (active) setRemoteError(e instanceof Error ? e.message : t('تعذر تحميل النتائج المنشورة.','Could not load published results.')); }
+      finally { if (active) setRemoteLoading(false); }
+    };
+    void loadRemote();
+    return () => { active = false; };
+  }, [resultsMode, quizzes]);
 
   const createQuiz = () => { setResultsMode(false); setEditing({ id: makeId(), title: '', subject: '', questions: [{ id: makeId(), prompt: '', options: ['', '', '', ''], answer: 0 }], updatedAt: Date.now() }); };
   const updateQuestion = (id: string, patch: Partial<Question>) => setEditing(q => q ? { ...q, questions: q.questions.map(item => item.id === id ? { ...item, ...patch } : item) } : q);
@@ -123,7 +148,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
   const exportResults = () => {
-    const rows = [[t('اسم الطالب','Student'), t('الاختبار','Quiz'), t('المادة','Subject'), t('الدرجة','Score'), t('النسبة %','Percentage'), t('تاريخ التسليم','Submitted')], ...attempts.map(a => [a.studentName, a.quizTitle, a.subject, `${a.score}/${a.total}`, String(Math.round(a.score / Math.max(a.total, 1) * 100)), new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')])];
+    const rows = [[t('اسم الطالب','Student'), t('الاختبار','Quiz'), t('المادة','Subject'), t('الدرجة','Score'), t('النسبة %','Percentage'), t('تاريخ التسليم','Submitted')], ...allAttempts.map(a => [a.studentName, a.quizTitle, a.subject, `${a.score}/${a.total}`, String(Math.round(a.score / Math.max(a.total, 1) * 100)), new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')])];
     const csv = '\uFEFF' + rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = 'darsana-results.csv'; a.click();
@@ -143,9 +168,9 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     } catch (e) { console.error(e); setAttemptError(t('تعذر حفظ المحاولة على هذا الجهاز. حاول مرة أخرى.','Could not save this attempt on this device. Please try again.')); }
     finally { setSavingAttempt(false); }
   };
-  const average = attempts.length ? Math.round(attempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / attempts.length) : 0;
+  const average = attempts.length ? Math.round(allAttempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / attempts.length) : 0;
   const publish = async (quiz: Quiz) => {
-    if (publishedCodes[quiz.id]) { await navigator.clipboard.writeText(window.location.origin + '/quiz/' + publishedCodes[quiz.id]); alert(t('تم نسخ رابط الاختبار.','Quiz link copied.')); return; }
+    const existing = publishedCodes[quiz.id];\n    if (existing) { const shareUrl = window.location.origin + '/quiz/' + (typeof existing === 'string' ? existing : existing.share_code); try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ } alert(t('رابط الاختبار: ' + shareUrl, 'Quiz link: ' + shareUrl)); return; }
     setPublishingId(quiz.id);
     try {
       const created: PublishedQuiz = await publishQuiz({ title: quiz.title, subject: quiz.subject, questions: quiz.questions.map(q => ({ prompt: q.prompt, options: q.options, answer: q.answer })) });
@@ -156,7 +181,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
       setPublishedCodes(links);
       const shareUrl = window.location.origin + created.share_url_path;
       try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ }
-      alert(t('تم نشر الاختبار! رابط الطلاب:\\n' + shareUrl + '\\n\\nرمز إدارة النتائج (احتفظ به ولا تشاركه):\\n' + created.manage_token, 'Quiz published! Student link:\\n' + shareUrl + '\\n\\nTeacher management token (keep private):\\n' + created.manage_token));
+      alert(t('تم نشر الاختبار! رابط الطلاب:\n' + shareUrl + '\n\nتم حفظ رمز إدارة النتائج على هذا المتصفح. احتفظ بنسخة آمنة منه.', 'Quiz published! Student link:\n' + shareUrl + '\n\nThe teacher token is saved in this browser. Keep a secure backup.'));
     } catch (e) { alert(e instanceof Error ? e.message : t('تعذر نشر الاختبار.','Could not publish quiz.')); }
     finally { setPublishingId(''); }
   };
@@ -187,14 +212,14 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
       {attemptError && <p className="quiz-attempt-error" role="alert">{attemptError}</p>}
       {submitted ? <div className="quiz-result"><div><b>{t('تم تسجيل المحاولة','Attempt saved')}</b><p>{studentName} — {t('نتيجتك','Your score')}: {score} / {preview.questions.length} ({Math.round(score / preview.questions.length * 100)}%)</p></div><button className="outline-btn" onClick={() => beginPreview(preview)}>{t('محاولة جديدة','New attempt')}</button></div> : <button className="primary-btn" onClick={() => void submitAttempt()} disabled={savingAttempt}>{savingAttempt ? t('جاري تسجيل النتيجة...','Saving result...') : t('تسليم الاختبار','Submit quiz')}</button>}
     </div> : resultsMode ? <div className="quiz-results-panel">
-      <div className="quiz-results-head"><div><span className="quiz-kicker">{t('متابعة الطلاب','STUDENT PERFORMANCE')}</span><h2>{t('نتائج المحاولات','Attempt results')}</h2></div><button className="outline-btn" onClick={exportResults} disabled={!attempts.length}><Download size={15}/>{t('تصدير CSV','Export CSV')}</button></div>
-      <div className="quiz-stats"><div><Users/><b>{attempts.length}</b><span>{t('إجمالي المحاولات','Total attempts')}</span></div><div><Trophy/><b>{average}%</b><span>{t('متوسط الدرجات','Average score')}</span></div></div>
-      {attempts.length ? <div className="quiz-results-list">{attempts.map(a => <article className="quiz-result-row" key={a.id}><div className="quiz-result-avatar">{a.studentName.trim().slice(0,1).toUpperCase()}</div><div className="quiz-result-student"><b>{a.studentName}</b><span>{a.quizTitle}{a.subject ? ' · ' + a.subject : ''}</span><small>{new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-result-grade"><b>{a.score}/{a.total}</b><span>{Math.round(a.score / Math.max(a.total, 1) * 100)}%</span></div></article>)}</div> : <div className="empty-state"><div className="empty-illustration"><ClipboardList size={27}/></div><b>{t('لا توجد نتائج حتى الآن','No results yet')}</b><p>{t('عندما يحل طالب اختبارًا من هذا الجهاز، ستظهر محاولته هنا.','When a student completes a quiz on this device, their attempt will appear here.')}</p></div>}
+      <div className="quiz-results-head"><div><span className="quiz-kicker">{t('متابعة الطلاب','STUDENT PERFORMANCE')}</span><h2>{t('نتائج المحاولات','Attempt results')}</h2></div><button className="outline-btn" onClick={exportResults} disabled={!allAttempts.length}><Download size={15}/>{t('تصدير CSV','Export CSV')}</button></div>
+      <div className="quiz-stats"><div><Users/><b>{allAttempts.length}</b><span>{t('إجمالي المحاولات','Total attempts')}</span></div><div><Trophy/><b>{average}%</b><span>{t('متوسط الدرجات','Average score')}</span></div></div>
+      {remoteLoading && <p>{t('جاري تحميل نتائج الاختبارات المنشورة...','Loading published quiz results...')}</p>}{remoteError && <p className="quiz-attempt-error">{remoteError}</p>}{allAttempts.length ? <div className="quiz-results-list">{allAttempts.map(a => <article className="quiz-result-row" key={a.id}><div className="quiz-result-avatar">{a.studentName.trim().slice(0,1).toUpperCase()}</div><div className="quiz-result-student"><b>{a.studentName}</b><span>{a.quizTitle}{a.subject ? ' · ' + a.subject : ''}</span><small>{new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-result-grade"><b>{a.score}/{a.total}</b><span>{Math.round(a.score / Math.max(a.total, 1) * 100)}%</span></div></article>)}</div> : <div className="empty-state"><div className="empty-illustration"><ClipboardList size={27}/></div><b>{t('لا توجد نتائج حتى الآن','No results yet')}</b><p>{t('عندما يحل طالب اختبارًا من هذا الجهاز، ستظهر محاولته هنا.','When a student completes a quiz on this device, their attempt will appear here.')}</p></div>}
     </div> : <>
       <div className="quiz-stats"><div><FileQuestion/><b>{quizzes.length}</b><span>{t('اختبار محفوظ','Saved quizzes')}</span></div><div><CircleHelp/><b>{quizzes.reduce((n, q) => n + q.questions.length, 0)}</b><span>{t('سؤال','Questions')}</span></div></div>
       {loading ? <div className="empty-state">{t('جاري تحميل الاختبارات...','Loading quizzes...')}</div> : error ? <div className="empty-state"><b>{error}</b><button className="outline-btn" onClick={() => void refresh()}>{t('إعادة المحاولة','Retry')}</button></div> : quizzes.length === 0 ? <div className="empty-state"><div className="empty-illustration"><FileQuestion size={27}/></div><b>{t('لسه معندكش اختبارات','No quizzes yet')}</b><p>{t('أنشئ أول اختبار وأضف أسئلتك وحدد الإجابات الصحيحة.','Create your first quiz, add questions, and set the correct answers.')}</p><button className="primary-btn" onClick={createQuiz}><Plus size={16}/>{t('إنشاء أول اختبار','Create first quiz')}</button></div> : <div className="quiz-list">{quizzes.map(quiz => <article className="quiz-card" key={quiz.id}><div className="quiz-card-icon"><FileQuestion size={20}/></div><div className="quiz-card-copy"><b>{quiz.title}</b><span>{quiz.subject || t('بدون مادة محددة','No subject')} · {quiz.questions.length} {t('سؤال','questions')}</span><small>{new Date(quiz.updatedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-card-actions"><button onClick={() => beginPreview(quiz)} title={t('فتح وضع الطالب','Open student mode')}><Eye size={16}/></button><button onClick={() => void publish(quiz)} disabled={publishingId === quiz.id} title={t('نشر ومشاركة رابط','Publish and share')}><span>{publishingId === quiz.id ? '…' : publishedCodes[quiz.id] ? '↗' : '🌐'}</span></button><button onClick={() => { setResultsMode(true); setEditing(null); setPreview(null); }} title={t('عرض النتائج','View results')}><ClipboardList size={16}/></button><button onClick={() => setEditing(quiz)} title={t('تعديل','Edit')}><PencilIcon/></button><button onClick={() => exportQuiz(quiz)} title={t('تصدير JSON','Export JSON')}><Download size={16}/></button><button className="danger" onClick={() => void remove(quiz)} title={t('حذف','Delete')}><Trash2 size={16}/></button></div></article>)}</div>}
     </>}
-    <div className="local-privacy-note">{t('الاختبارات المحلية محفوظة على جهازك. النشر يحتاج إعداد رابط الخادم VITE_API_BASE_URL وتشغيل الـ Backend.','Quizzes and attempts are stored locally in this browser. Sharing links and collecting answers from other devices requires a backend in a later phase.')}</div>
+    <div className="local-privacy-note">{t('الاختبارات المحلية محفوظة على جهازك. الاختبارات المنشورة ونتائج الطلاب محفوظة على الخادم.','Quizzes and attempts are stored locally in this browser. Sharing links and collecting answers from other devices requires a backend in a later phase.')}</div>
   </section>;
 }
 
