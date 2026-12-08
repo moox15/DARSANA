@@ -10,10 +10,65 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 type DrawItem = { tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; id: number };
 type BoardPage = { id: number; items: DrawItem[]; background?: string };
 
+type StoredLesson = { id: string; pages: BoardPage[]; activePageIndex: number; updatedAt: number };
+const LESSON_DB_NAME = 'darsana-local';
+const LESSON_STORE_NAME = 'lessons';
+let lessonDbPromise: Promise<IDBDatabase> | null = null;
+
+function openLessonDb(): Promise<IDBDatabase> {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB is unavailable'));
+  if (!lessonDbPromise) {
+    lessonDbPromise = new Promise((resolve, reject) => {
+      const request = window.indexedDB.open(LESSON_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(LESSON_STORE_NAME)) db.createObjectStore(LESSON_STORE_NAME, { keyPath: 'id' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => { lessonDbPromise = null; reject(request.error || new Error('Could not open local lesson storage')); };
+      request.onblocked = () => { lessonDbPromise = null; reject(new Error('Local lesson storage is blocked by another tab')); };
+    });
+  }
+  return lessonDbPromise;
+}
+
+function lessonStorageId(title: string) {
+  return 'lesson:' + (title.trim() || 'untitled');
+}
+
+async function readLocalLesson(title: string): Promise<StoredLesson | undefined> {
+  const db = await openLessonDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(LESSON_STORE_NAME, 'readonly');
+    const request = tx.objectStore(LESSON_STORE_NAME).get(lessonStorageId(title));
+    request.onsuccess = () => resolve(request.result as StoredLesson | undefined);
+    request.onerror = () => reject(request.error || new Error('Could not read local lesson'));
+    tx.onabort = () => reject(tx.error || new Error('Local lesson read was interrupted'));
+  });
+}
+
+async function writeLocalLesson(title: string, pages: BoardPage[], activePageIndex: number): Promise<void> {
+  const db = await openLessonDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(LESSON_STORE_NAME, 'readwrite');
+    tx.objectStore(LESSON_STORE_NAME).put({
+      id: lessonStorageId(title),
+      pages,
+      activePageIndex,
+      updatedAt: Date.now()
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Could not save local lesson'));
+    tx.onabort = () => reject(tx.error || new Error('Local lesson save was interrupted'));
+  });
+}
+
 export default function Whiteboard({ title, onBack, english }: { title: string; onBack: () => void; english: boolean }) {
   const [tool, setTool] = useState('pen');
   const [color, setColor] = useState('#183f37');
   const [pages, setPages] = useState<BoardPage[]>([{ id: 1, items: [] }]);
+  const [storageReady, setStorageReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'loading' | 'saving' | 'saved' | 'error' | 'unavailable'>('loading');
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [history, setHistory] = useState<DrawItem[][]>([]);
   const [redo, setRedo] = useState<DrawItem[][]>([]);
@@ -39,6 +94,45 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const snapshot = () => { setHistory(h => [...h, items]); setRedo([]); };
 
   useEffect(() => { if (recording && !paused) { intervalRef.current = window.setInterval(() => setElapsed(v => v + 1), 1000); } else if (intervalRef.current) { window.clearInterval(intervalRef.current); } return () => { if (intervalRef.current) window.clearInterval(intervalRef.current); }; }, [recording, paused]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStorageReady(false);
+    setSaveStatus('loading');
+    readLocalLesson(title).then(saved => {
+      if (cancelled) return;
+      if (saved && Array.isArray(saved.pages) && saved.pages.length) {
+        setPages(saved.pages);
+        setActivePageIndex(Math.min(Math.max(0, saved.activePageIndex || 0), saved.pages.length - 1));
+      } else {
+        setPages([{ id: 1, items: [] }]);
+        setActivePageIndex(0);
+      }
+      setHistory([]);
+      setRedo([]);
+      setStorageReady(true);
+      setSaveStatus('saved');
+    }).catch(error => {
+      console.error('DARSANA local lesson restore failed:', error);
+      if (cancelled) return;
+      setSaveStatus('unavailable');
+    });
+    return () => { cancelled = true; };
+  }, [title]);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    setSaveStatus('saving');
+    const timer = window.setTimeout(() => {
+      writeLocalLesson(title, pages, activePageIndex)
+        .then(() => setSaveStatus('saved'))
+        .catch(error => {
+          console.error('DARSANA local lesson save failed:', error);
+          setSaveStatus('error');
+        });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [title, pages, activePageIndex, storageReady]);
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); if (animationRef.current) cancelAnimationFrame(animationRef.current); }, []);
   const formatTime = (n: number) => `${String(Math.floor(n / 3600)).padStart(2,'0')}:${String(Math.floor((n % 3600) / 60)).padStart(2,'0')}:${String(n % 60).padStart(2,'0')}`;
   const startDraw = (e: any) => { if (tool === 'hand' || tool === 'text') return; snapshot(); const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setDrawing(true); updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: tool === 'highlighter' ? 18 : tool === 'eraser' ? 24 : 3 }]); };
@@ -142,7 +236,7 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const colors = ['#183f37','#263b80','#d97706','#be3455','#20252b'];
 
   return <section className="board-page">
-    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('صفحات الدرس محفوظة أثناء الجلسة على جهازك', 'Lesson pages stay on your device during this session')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
+    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device')} · {saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
     {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
     {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
     <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => setTool('pen')}><Pen/></button><button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => setTool('highlighter')}><Highlighter/></button><button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => setTool('eraser')}><Eraser/></button><button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => setTool('hand')}><Hand/></button></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></div>
