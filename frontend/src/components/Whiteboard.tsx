@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState } from 'react';
+import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause } from 'lucide-react';
+import { Stage, Layer, Line, Text as KonvaText } from 'react-konva';
+import type Konva from 'konva';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+
+type DrawItem = { tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; id: number };
+
+export default function Whiteboard({ title, onBack, english }: { title: string; onBack: () => void; english: boolean }) {
+  const [tool, setTool] = useState('pen');
+  const [color, setColor] = useState('#183f37');
+  const [items, setItems] = useState<DrawItem[]>([]);
+  const [history, setHistory] = useState<DrawItem[][]>([]);
+  const [redo, setRedo] = useState<DrawItem[][]>([]);
+  const [drawing, setDrawing] = useState(false);
+  const [pdfPages, setPdfPages] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [recordMessage, setRecordMessage] = useState('');
+  const [micEnabled, setMicEnabled] = useState(true);
+  const stageRef = useRef<Konva.Stage>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const intervalRef = useRef<number | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const t = (ar: string, en: string) => english ? en : ar;
+  const snapshot = () => { setHistory(h => [...h, items]); setRedo([]); };
+
+  useEffect(() => { if (recording && !paused) { intervalRef.current = window.setInterval(() => setElapsed(v => v + 1), 1000); } else if (intervalRef.current) { window.clearInterval(intervalRef.current); } return () => { if (intervalRef.current) window.clearInterval(intervalRef.current); }; }, [recording, paused]);
+  useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); if (animationRef.current) cancelAnimationFrame(animationRef.current); }, []);
+  const formatTime = (n: number) => `${String(Math.floor(n / 3600)).padStart(2,'0')}:${String(Math.floor((n % 3600) / 60)).padStart(2,'0')}:${String(n % 60).padStart(2,'0')}`;
+  const startDraw = (e: any) => { if (tool === 'hand' || tool === 'text') return; snapshot(); const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setDrawing(true); setItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: tool === 'highlighter' ? 18 : tool === 'eraser' ? 24 : 3 }]); };
+  const moveDraw = (e: any) => { if (!drawing) return; const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setItems(old => { const copy = [...old]; const last = copy[copy.length - 1]; copy[copy.length - 1] = { ...last, points: [...(last.points || []), pos.x, pos.y] }; return copy; }); };
+  const stopDraw = () => setDrawing(false);
+  const undo = () => { if (!history.length) return; setRedo(r => [...r, items]); setItems(history[history.length - 1]); setHistory(h => h.slice(0, -1)); };
+  const redoAction = () => { if (!redo.length) return; setHistory(h => [...h, items]); setItems(redo[redo.length - 1]); setRedo(r => r.slice(0, -1)); };
+  const clearBoard = () => { if (!items.length) return; snapshot(); setItems([]); };
+  const uploadPdf = async (file?: File) => { if (!file) return; if (file.type !== 'application/pdf') { alert(t('من فضلك اختار ملف PDF.', 'Please choose a PDF file.')); return; } try { const bytes = await file.arrayBuffer(); const pdf = await pdfjsLib.getDocument({ data: bytes }).promise; const rendered: string[] = []; for (let i = 1; i <= pdf.numPages; i++) { const p = await pdf.getPage(i); const viewport = p.getViewport({ scale: 1.35 }); const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); if (!ctx) continue; canvas.width = viewport.width; canvas.height = viewport.height; await p.render({ canvasContext: ctx, canvas, viewport }).promise; rendered.push(canvas.toDataURL('image/jpeg', 0.88)); } setPdfPages(rendered); setPage(0); setItems([]); } catch { alert(t('تعذر فتح الملف. جرّب ملف PDF آخر.', 'Could not open this PDF. Try another file.')); } };
+  const saveImage = () => { const uri = stageRef.current?.toDataURL({ pixelRatio: 2 }); if (!uri) return; const a = document.createElement('a'); a.href = uri; a.download = `${title || 'darsana-board'}.png`; a.click(); };
+  const startRecording = async () => { try { const stage = stageRef.current; if (!stage) return; const layerCanvas = stage.container().querySelector('canvas') as HTMLCanvasElement | null; if (!layerCanvas) throw new Error('Canvas unavailable'); const composite = document.createElement('canvas'); composite.width = layerCanvas.width; composite.height = layerCanvas.height; const ctx = composite.getContext('2d'); if (!ctx) throw new Error('Canvas context unavailable'); const paint = () => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, composite.width, composite.height); const pdfImage = document.querySelector('.pdf-underlay') as HTMLImageElement | null; if (pdfImage?.complete && pdfImage.naturalWidth) { const scale = Math.min(composite.width / pdfImage.naturalWidth, composite.height / pdfImage.naturalHeight); const w = pdfImage.naturalWidth * scale; const h = pdfImage.naturalHeight * scale; ctx.drawImage(pdfImage, (composite.width - w) / 2, (composite.height - h) / 2, w, h); } else { ctx.fillStyle = '#e5ebe6'; for (let x = 12; x < composite.width; x += 36) for (let y = 12; y < composite.height; y += 36) { ctx.beginPath(); ctx.arc(x, y, 1.2, 0, Math.PI * 2); ctx.fill(); } } ctx.drawImage(layerCanvas, 0, 0, composite.width, composite.height); animationRef.current = requestAnimationFrame(paint); }; paint(); const display = composite.captureStream(30); let audioTracks: MediaStreamTrack[] = []; if (micEnabled) { const audio = await navigator.mediaDevices.getUserMedia({ audio: true }); streamRef.current = audio; audioTracks = audio.getAudioTracks(); } const combined = new MediaStream([...display.getVideoTracks(), ...audioTracks]); const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(v => MediaRecorder.isTypeSupported(v)); const recorder = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined); chunksRef.current = []; recorder.ondataavailable = e => { if (e.data.size) chunksRef.current.push(e.data); }; recorder.onstop = () => { if (animationRef.current) cancelAnimationFrame(animationRef.current); animationRef.current = null; const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'video/webm' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `DARSANA-${new Date().toISOString().slice(0,10)}.webm`; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; setRecordMessage(t('تم تجهيز التسجيل وتحميله على جهازك.', 'Recording downloaded to your device.')); }; recorder.start(1000); recorderRef.current = recorder; setElapsed(0); setRecording(true); setPaused(false); setRecordMessage(''); } catch (err) { console.error(err); alert(t('لم نتمكن من بدء التسجيل. تأكد من السماح باستخدام المايك وأن المتصفح يدعم التسجيل.', 'Could not start recording. Allow microphone access and use a supported browser.')); } };
+  const stopRecording = () => { recorderRef.current?.stop(); setRecording(false); setPaused(false); };
+  const togglePause = () => { const r = recorderRef.current; if (!r) return; if (r.state === 'recording') { r.pause(); setPaused(true); } else if (r.state === 'paused') { r.resume(); setPaused(false); } };
+  const stageWidth = Math.max(320, Math.min(1100, window.innerWidth - 360));
+  const stageHeight = Math.max(360, Math.min(680, window.innerHeight - 250));
+  const colors = ['#183f37','#263b80','#d97706','#be3455','#20252b'];
+
+  return <section className="board-page">
+    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('آخر حفظ محليًا · لم يتم الحفظ السحابي بعد', 'Local workspace · Cloud saving not enabled')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير صورة', 'Export image')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
+    {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
+    {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
+    <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => setTool('pen')}><Pen/></button><button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => setTool('highlighter')}><Highlighter/></button><button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => setTool('eraser')}><Eraser/></button><button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => setTool('hand')}><Hand/></button></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction}><Redo2/></button><button title={t('مسح الرسومات','Clear drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></div>
+    <div className="canvas-wrap"><div className="canvas-topline"><span>{pdfPages.length ? `${t('صفحة','Page')} ${page + 1} / ${pdfPages.length}` : t('صفحة 1', 'Page 1')}</span><span>{t('مساحة الشرح', 'Teaching canvas')}</span></div><div className="canvas-stage" style={{ width: stageWidth, height: stageHeight }}>
+      {pdfPages[page] && <img src={pdfPages[page]} alt="PDF page" className="pdf-underlay"/>}
+      <Stage width={stageWidth} height={stageHeight} ref={stageRef} onMouseDown={startDraw} onMousemove={moveDraw} onMouseup={stopDraw} onTouchStart={startDraw} onTouchMove={moveDraw} onTouchEnd={stopDraw} style={{ position: 'absolute', inset: 0, touchAction: 'none', cursor: tool === 'pen' || tool === 'highlighter' ? 'crosshair' : tool === 'eraser' ? 'cell' : 'default' }}>
+        <Layer>{items.map(item => item.tool === 'text' ? <KonvaText key={item.id} x={item.x || 0} y={item.y || 0} text={item.text || ''} fill={item.color} fontSize={22}/> : <Line key={item.id} points={item.points || []} stroke={item.tool === 'eraser' ? '#ffffff' : item.color} strokeWidth={item.width} tension={0.35} lineCap="round" lineJoin="round" globalCompositeOperation="source-over"/> )}</Layer>
+      </Stage>
+      {!pdfPages.length && items.length === 0 && <div className="canvas-empty"><div className="canvas-empty-icon"><Pen size={24}/></div><b>{t('ابدأ الشرح من هنا', 'Start teaching here')}</b><span>{t('اختار القلم وابدأ اكتب أو ارفع ملف PDF للشرح عليه.', 'Choose a pen to write, or upload a PDF to annotate.')}</span></div>}
+    </div><div className="page-controls"><button disabled={!pdfPages.length || page === 0} onClick={() => setPage(p => Math.max(0,p-1))}><ChevronRight size={16}/></button><span>{pdfPages.length ? `${page + 1} / ${pdfPages.length}` : '1 / 1'}</span><button disabled={!pdfPages.length || page >= pdfPages.length - 1} onClick={() => setPage(p => Math.min(pdfPages.length-1,p+1))}><ChevronLeft size={16}/></button><button className="add-page" onClick={() => { setItems([]); setPdfPages([]); setPage(0); }}><Plus size={15}/>{t('صفحة بيضاء', 'Blank page')}</button></div></div>
+    <div className="board-bottom-note"><Mic size={14}/>{t('التسجيل يستخدم مايك جهازك، والفيديو يُحمّل على جهازك فقط.', 'Recording uses your microphone and downloads locally to your device.')}</div>
+  </section>;
+}
