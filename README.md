@@ -2,15 +2,17 @@
 
 **Teach Smarter. Inspire More.**
 
-DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The first MVP focuses on an interactive whiteboard, PDF annotation, and local lesson recording with microphone audio.
+DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The MVP focuses on a multi-page interactive whiteboard, PDF annotation, annotated PDF export, and local lesson recording with microphone audio.
 
 ## MVP features
 - Arabic-first responsive dashboard with English/RTL-LTR toggle.
-- Interactive board: pen, highlighter, eraser, undo/redo, clear, and PNG export.
-- PDF import and page navigation using PDF.js.
-- Draw over PDF pages without changing the original file.
-- Microphone audio can be enabled or disabled before recording.
-- Record the whiteboard and optional microphone audio locally, then download the WebM file to the teacher's device.
+- Multi-page lesson board with numbered page tabs, add/delete, and previous/next navigation.
+- Each page keeps its own drawings while switching between pages.
+- Whiteboard tools: pen, highlighter, eraser, undo/redo, clear, and PNG export.
+- Import a PDF as editable lesson pages and draw over each original page.
+- Export the complete lesson as one PDF, combining every page background with its annotations.
+- Optional microphone audio can be enabled or disabled before recording.
+- Record the current board page and optional microphone audio locally as WebM.
 - No camera capture and no recording upload or cloud video storage.
 
 ## Run locally
@@ -30,14 +32,15 @@ npm run preview
 
 ## Current scope and honest limitations
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, and backend APIs are not implemented yet.
-- Board drawing is currently session-based. Export the board as PNG to keep a snapshot.
-- PDF annotations are an overlay and do not modify the original PDF.
+- Multi-page lesson state currently lives in browser memory for the active session. Persistent local saving/restore is a separate next milestone.
+- PDF pages are rendered locally. Annotations are overlaid and the imported source PDF is not modified.
+- PDF export creates a flattened, shareable PDF containing all lesson pages, their rendered backgrounds, and annotations.
 - Recording uses browser MediaRecorder and WebM where supported. Browser support and maximum recording duration vary by device.
-- Recording captures the board/PDF with optional microphone audio only. Camera capture is intentionally out of scope.
+- Recording captures the current board page with optional microphone audio only. Camera capture is intentionally out of scope.
 - The browser may ask for microphone permission. The app never uploads recorded media.
 
 ## Roadmap
-1. Improve board serialization and local lesson persistence with IndexedDB.
+1. Add IndexedDB persistence so lessons survive refreshes and can be reopened.
 2. Improve microphone recording controls and recording reliability.
 3. Add subject-specific teaching tools and quiz studio.
 4. Add FastAPI + PostgreSQL for accounts and lesson metadata (never recordings).
@@ -47,6 +50,6 @@ npm run preview
 ## Product principles
 - Fast to open and easy to use during a live class.
 - Arabic and English are first-class experiences.
-- Privacy by default: recordings stay on the teacher's device.
+- Privacy by default: recordings and exported files stay on the teacher's device until they share them.
 - Simple recording setup: whiteboard plus optional microphone, without camera.
 - No paid cloud dependencies in the initial MVP.
