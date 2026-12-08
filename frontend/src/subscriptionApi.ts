@@ -142,3 +142,15 @@ export async function saveAdminSupportNote(id: number, note: string, token: stri
 export async function setAdminSupportStatus(id: number, status: 'open' | 'waiting_teacher' | 'resolved', token: string) {
   return apiRequest('/api/admin/support/conversations/' + id + '/status', { method: 'POST', headers: adminHeaders(token), body: JSON.stringify({ status }) });
 }
+
+
+export type InstallAnnouncement = { enabled: boolean; message: string };
+export async function getInstallAnnouncement(): Promise<InstallAnnouncement> {
+  return apiRequest<InstallAnnouncement>('/api/public/install-announcement');
+}
+export async function getAdminInstallAnnouncement(token: string): Promise<InstallAnnouncement> {
+  return apiRequest<InstallAnnouncement>('/api/admin/install-announcement', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function saveAdminInstallAnnouncement(token: string, payload: InstallAnnouncement): Promise<InstallAnnouncement> {
+  return apiRequest<InstallAnnouncement>('/api/admin/install-announcement', { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+}
