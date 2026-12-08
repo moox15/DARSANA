@@ -83,13 +83,14 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
+  const [welcomeTrialExpiresAt, setWelcomeTrialExpiresAt] = useState<string | null>(null);
   const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
   const [supportUnread, setSupportUnread] = useState(0);
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
-    try { const status = await getSubscription(subscriptionToken); setPlan(status.plan); }
-    catch { setPlan('free'); }
+    try { const status = await getSubscription(subscriptionToken); setPlan(status.plan); setWelcomeTrialExpiresAt(status.welcome_trial_expires_at || null); }
+    catch { setPlan('free'); setWelcomeTrialExpiresAt(null); }
   };
   const saveSubscriptionToken = (value: string) => { localStorage.setItem('darsana-subscription-token', value); setSubscriptionToken(value); };
   const [publicQuizCode, setPublicQuizCode] = useState(() => { const parts = window.location.pathname.split('/').filter(Boolean); return parts[0] === 'quiz' ? parts[1] || '' : ''; });
@@ -208,6 +209,7 @@ export default function App() {
     </aside>
     {mobileMenu && <button className="scrim" aria-label="close menu" onClick={() => setMobileMenu(false)}/>}
     <main className="main">
+      {welcomeTrialExpiresAt && new Date(welcomeTrialExpiresAt).getTime() > Date.now() && <div style={{margin:'14px 20px 0',padding:'12px 16px',borderRadius:12,background:'#eef6ff',border:'1px solid #c8def8',color:'#173b67'}}><b>{t('🎉 مبروك! حسابك اتفعل عليه DARSANA PRO مجانًا لمدة 7 أيام.','🎉 Congratulations! DARSANA PRO is active for 7 days for free.')}</b><span> {t('ينتهي في ','Expires on ')}{new Date(welcomeTrialExpiresAt).toLocaleDateString(english?'en-US':'ar-EG')}.</span></div>}
       <header className="topbar"><div className="topbar-start"><button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu/></button><span className="breadcrumb">{t('مساحة العمل', 'Workspace')} <ChevronLeft size={14}/> <b>{view === 'home' ? t('الرئيسية', 'Overview') : view === 'library' ? t('دروسي', 'My Lessons') : view === 'quiz' ? t('منشئ الاختبارات', 'Quiz Studio') : t('السبورة الذكية', 'Smart Board')}</b></span></div><div className="top-actions"><button className="language-btn" onClick={() => setEnglish(!english)}><Languages size={17}/>{english ? 'العربية' : 'English'}</button><button className="upgrade-btn" onClick={() => setView('subscriptions')}><Sparkles size={16}/>{t('الباقات والاشتراك', 'Plans & subscription')}</button><div className="top-avatar">م</div></div></header>
       {view === 'support' ? <SupportCenter mode="teacher" token={subscriptionToken}/> : view === 'home' ? <section className="page-content">
         <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>{t('مساحتك جاهزة للإبداع', 'YOUR SPACE IS READY')}</div><h1>{t('أهلاً بيك يا محمد 👋', 'Welcome back, Mohamed 👋')}</h1><p>{t('جاهز تبدأ حصة مميزة النهارده؟ كل أدواتك في مكان واحد.', 'Ready for a great lesson today? All your tools, in one place.')}</p></div><button className="primary-btn" onClick={() => setShowNew(true)}><Plus size={18}/>{t('إنشاء درس جديد', 'Create new lesson')}</button></div>
