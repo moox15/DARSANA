@@ -265,3 +265,24 @@
 .board-tool-panel .board-sticker-picker{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .board-sticker-picker button{width:34px;height:34px;border:0;border-radius:7px;background:#f3f6f3;font-size:20px;cursor:pointer}
 @media(max-width:760px){.board-popover-panels{gap:7px}.board-tool-panel{min-width:200px;padding:10px}.board-shape-grid{grid-template-columns:repeat(4,1fr)}}
+
+/* Whiteboard text editor and tool-size controls */
+.board-size-control{display:flex;align-items:center;gap:8px;padding:0 4px;min-width:150px;color:#5d6b62;font-size:10px}
+.board-size-control label{white-space:nowrap;display:flex;gap:4px;align-items:center}
+.board-size-control label b{font-variant-numeric:tabular-nums;color:#294c3e}
+.board-size-control input{width:86px;accent-color:#286149;cursor:pointer}
+.board-text-modal-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(17,29,23,.42);display:grid;place-items:center;padding:18px;backdrop-filter:blur(3px)}
+.board-text-modal{width:min(100%,480px);background:#fff;border:1px solid #e4ebe6;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(16,35,25,.22);display:flex;flex-direction:column;gap:16px}
+.board-text-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.board-text-modal-head>div{display:flex;flex-direction:column;gap:5px}
+.board-text-modal-head b{font-size:16px;color:#20372c}
+.board-text-modal-head span{font-size:11px;line-height:1.7;color:#839087}
+.board-text-modal-head button{width:32px;height:32px;border:0;border-radius:9px;background:#f3f6f4;color:#65736a;display:grid;place-items:center;cursor:pointer}
+.board-text-modal textarea{width:100%;min-height:116px;resize:vertical;border:1px solid #dce6df;border-radius:12px;padding:13px 14px;font:500 14px/1.8 'Cairo',sans-serif;color:#24382d;outline:none;background:#fbfdfb}
+.board-text-modal textarea:focus{border-color:#78a28a;box-shadow:0 0 0 3px rgba(79,132,99,.12)}
+.board-text-modal-actions{display:flex;justify-content:flex-end;gap:9px}
+.board-text-modal-actions button{border-radius:10px;padding:10px 16px;font:700 11px 'Cairo',sans-serif;cursor:pointer}
+.board-text-cancel{border:1px solid #e0e8e2;background:#fff;color:#5c6c62}
+.board-text-confirm{border:1px solid #1d4c3e;background:#1d4c3e;color:#fff}
+.board-text-confirm:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.board-size-control{min-width:125px;gap:5px}.board-size-control input{width:65px}.board-text-modal{padding:17px;border-radius:15px}}
