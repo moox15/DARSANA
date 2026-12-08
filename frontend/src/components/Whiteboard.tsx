@@ -185,11 +185,14 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const startDraw = (e: any) => { if (tool === 'hand' || tool === 'text') return; snapshot(); const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setDrawing(true); updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: tool === 'highlighter' ? 18 : tool === 'eraser' ? 24 : 3 }]); };
   const moveDraw = (e: any) => { if (!drawing) return; const pos = e.target.getStage().getPointerPosition(); if (!pos) return; updateItems(old => { const copy = [...old]; const last = copy[copy.length - 1]; if (!last) return old; copy[copy.length - 1] = { ...last, points: [...(last.points || []), pos.x, pos.y] }; return copy; }); };
   const stopDraw = () => setDrawing(false);
-  const addBoardShape = (shape: 'rect' | 'circle' | 'star' | 'arrow') => {
+  const addBoardShape = (shape: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval') => {
     if (!requireAccount()) return;
     snapshot();
+    const id = Date.now();
     const x = stageWidth / 2 - 55, y = stageHeight / 2 - 35;
-    updateItems(old => [...old, { id: Date.now(), tool: 'shape', shape, x, y, color, width: 4, points: shape === 'arrow' ? [x, y + 35, x + 110, y + 35] : undefined }]);
+    updateItems(old => [...old, { id, tool: 'shape', shape, x, y, color, width: 4, points: shape === 'arrow' ? [x, y + 35, x + 110, y + 35] : undefined }]);
+    setSelectedItemId(id);
+    setTool('hand');
   };
   const addStickyNote = () => {
     if (!requireAccount()) return;
@@ -221,13 +224,17 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
       color: palette[index % palette.length], width: 1
     } as DrawItem));
     updateItems(old => [...old, ...next]);
+    setSelectedItemId(next[0]?.id ?? null);
     setTemplatePanel(false);
-    setTool('hand');
+    setTool('hand');hand');
   };
   const addSticker = (emoji: string) => {
     if (!requireAccount()) return;
     snapshot();
-    updateItems(old => [...old, { id: Date.now(), tool: 'sticker', emoji: true, text: emoji, x: stageWidth / 2 - 20, y: stageHeight / 2 - 20, color, width: 42 }]);
+    const id = Date.now();
+    updateItems(old => [...old, { id, tool: 'sticker', emoji: true, text: emoji, x: stageWidth / 2 - 20, y: stageHeight / 2 - 20, color, width: 42 }]);
+    setSelectedItemId(id);
+    setTool('hand');
     setStickerPanel(false);
   };
   const goToPage = (index: number) => { if (index < 0 || index >= pages.length || index === activePageIndex) return; setDrawing(false); setActivePageIndex(index); setHistory([]); setRedo([]); };
