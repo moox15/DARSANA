@@ -11,6 +11,7 @@ DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The MV
 - Whiteboard tools: pen, highlighter, eraser, undo/redo, clear, and PNG export.
 - Import a PDF as editable lesson pages and draw over each original page.
 - Export the complete lesson as one PDF, combining every page background with its annotations.
+- Download and restore a versioned JSON lesson backup containing all pages, drawings, and imported PDF page images.
 - Optional microphone audio can be enabled or disabled before recording.
 - Record the current board page and optional microphone audio locally as WebM.
 - No camera capture and no recording upload or cloud video storage.
@@ -34,6 +35,7 @@ npm run preview
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, and backend APIs are not implemented yet.
 - Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
+- Teachers can export a portable JSON backup and restore it later. Imported backups are validated before replacing the current lesson.
 - PDF pages are rendered locally. Annotations are overlaid and the imported source PDF is not modified.
 - PDF export creates a flattened, shareable PDF containing all lesson pages, their rendered backgrounds, and annotations.
 - Recording uses browser MediaRecorder and WebM where supported. Browser support and maximum recording duration vary by device.
