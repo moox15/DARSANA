@@ -5,6 +5,7 @@ import QuizStudio from './components/QuizStudio';
 import PublicQuizPage from './components/PublicQuizPage';
 import SubscriptionPage from './components/SubscriptionPage';
 import AdminSubscriptionsPage from './components/AdminSubscriptionsPage';
+import AuthPage from './components/AuthPage';
 import { getSubscription, type Plan } from './subscriptionApi';
 
 type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions';
@@ -171,6 +172,7 @@ export default function App() {
 
   if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
+  if (!subscriptionToken) return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('مساحة عمل المدرس', 'Teacher workspace')}</small></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={18}/></button></div>
