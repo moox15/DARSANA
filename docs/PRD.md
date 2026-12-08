@@ -59,7 +59,9 @@ DARSANA is a digital teaching workspace that helps educators prepare lessons, te
 - Drawings are layered over each PDF page; source PDF content remains unchanged.
 - Export all pages into one shareable PDF, flattening each page background and its annotations together.
 - Export and rendering happen in the browser; no server-side PDF processing is required.
-- Persistent save/restore across browser refreshes is a follow-up milestone using IndexedDB.
+- Automatically save page drawings, imported PDF page backgrounds, and the selected page to browser IndexedDB, keyed by lesson title.
+- Restore the saved lesson when the same lesson is reopened in the same browser profile.
+- Debounce writes and expose saving/saved/error/unavailable status; never upload local lesson content to the backend.
 
 ## 6. Proposed packaging
 ### Free
@@ -82,13 +84,13 @@ Pricing and usage limits must be validated with teachers before launch.
 - PDF rendering: PDF.js.
 - PDF creation/export: pdf-lib.
 - Local recording: MediaRecorder + Canvas captureStream + optional microphone getUserMedia.
-- Local persistence (next milestone): IndexedDB.
+- Local persistence: IndexedDB in the browser.
 - Backend (future): FastAPI + PostgreSQL + SQLAlchemy + Alembic for accounts and metadata only.
 - No DARSANA cloud storage for audio/video recordings or lesson PDFs.
 
 ## 8. Roadmap
 1. Stabilize multi-page whiteboard, PDF rendering/export, microphone recording, and responsive layouts.
-2. Add IndexedDB persistence and restore recent lessons after refresh.
+2. Add lesson identity, local lesson library, and explicit local backup/import.
 3. Build Quiz Studio and classroom tools.
 4. Add optional accounts and cloud lesson metadata (not media files).
 5. Add Free/Pro entitlement checks and payment integration.
