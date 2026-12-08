@@ -150,3 +150,42 @@ def test_expired_or_free_account_cannot_publish():
         json={"title": "Blocked Quiz", "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}]},
     )
     assert response.status_code == 402
+
+
+def test_teacher_registration_and_password_login():
+    client = build_client()
+    registered = client.post("/api/auth/register", json={
+        "full_name": "Teacher Auth", "email": "teacher@example.com", "password": "StrongPass123",
+    })
+    assert registered.status_code == 201
+    token = registered.json()["access_token"]
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).json()["email"] == "teacher@example.com"
+    logged_in = client.post("/api/auth/login", json={
+        "email": "TEACHER@example.com", "password": "StrongPass123",
+    })
+    assert logged_in.status_code == 200
+    assert logged_in.json()["access_token"]
+    assert client.post("/api/auth/login", json={
+        "email": "teacher@example.com", "password": "wrong-password",
+    }).status_code == 401
+
+
+def test_teacher_registration_rejects_duplicate_email():
+    client = build_client()
+    payload = {"full_name": "Teacher", "email": "duplicate@example.com", "password": "StrongPass123"}
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    assert client.post("/api/auth/register", json=payload).status_code == 409
+
+
+def test_admin_account_login_and_signed_session(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_EMAIL", "admin@darsana.test")
+    monkeypatch.setenv("DARSANA_ADMIN_PASSWORD", "AdminPassword123")
+    monkeypatch.setenv("DARSANA_AUTH_SECRET", "test-secret-that-is-long-enough-for-signing")
+    client = build_client()
+    login = client.post("/api/admin/login", json={
+        "email": "admin@darsana.test", "password": "AdminPassword123",
+    })
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    assert client.get("/api/admin/payment-requests", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.get("/api/admin/payment-requests", headers={"Authorization": "Bearer invalid"}).status_code == 401
