@@ -72,7 +72,8 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [history, setHistory] = useState<DrawItem[][]>([]);
   const [redo, setRedo] = useState<DrawItem[][]>([]);
-  const [drawing, setDrawing] = useState(false);\n  const [stickerPanel, setStickerPanel] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const [stickerPanel, setStickerPanel] = useState(false);
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
