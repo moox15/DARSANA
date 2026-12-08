@@ -7,13 +7,14 @@
 **Markets:** Egypt and the Gulf first; bilingual product for broader reach
 
 ## 1. Product vision
-DARSANA is a digital teaching workspace that helps educators prepare lessons, teach on an interactive board, annotate learning materials, engage students, and keep their teaching resources organized.
+DARSANA is a digital teaching workspace that helps educators prepare lessons, teach on an interactive board, annotate learning materials, and keep their teaching resources organized.
 
 ## 2. Product principles
 - Arabic and English are first-class languages; RTL/LTR must be supported throughout.
 - A teacher should be able to start a lesson quickly without onboarding friction.
 - The whiteboard must remain responsive on desktop, tablet, and mobile.
 - Privacy by default: recordings are saved to the teacher's device and are never uploaded to DARSANA cloud storage.
+- Recording is intentionally simple: capture the teaching board with optional microphone audio. Camera capture is not part of the product.
 - The Free plan must be genuinely useful; Pro should unlock clear time-saving capabilities.
 
 ## 3. MVP scope
@@ -26,23 +27,25 @@ DARSANA is a digital teaching workspace that helps educators prepare lessons, te
 - Drawing overlay on top of PDF pages.
 - Export the board as PNG.
 - Local browser recording of the board with optional microphone capture.
+- A microphone on/off control before recording.
 - Download recording as a WebM file to the teacher's device.
 
-### Explicitly not included yet
+### Explicitly not included
+- Camera capture or camera overlay.
 - Authentication and account management.
 - Persistent cloud lesson storage.
 - Quiz Studio and student management.
 - Subscription billing and payment processing.
-- Camera overlay in the recorder.
 - Multi-user live collaboration.
 - AI lesson generation.
 
 ## 4. Recording requirements
 - Recording is a Pro entitlement in the commercial product.
 - Capture the visible whiteboard and PDF page as video.
-- Capture microphone audio only after explicit browser permission.
-- Camera is optional and should be an opt-in source in a later recorder enhancement.
+- Capture microphone audio only when the teacher enables it and grants explicit browser permission.
+- Provide a clear microphone on/off control before recording.
 - Export the recording to the local device (WebM where supported).
+- Do not capture camera video.
 - Do not upload audio or video to backend storage.
 - Show clear recording state, elapsed time, pause/resume, and stop controls.
 - Stop all media tracks after recording ends or the workspace is closed.
@@ -65,8 +68,7 @@ DARSANA is a digital teaching workspace that helps educators prepare lessons, te
 - Limited lesson organization.
 
 ### Pro
-- Board + microphone recording.
-- Optional camera recording when implemented.
+- Board + optional microphone recording.
 - Advanced exports.
 - Expanded lesson library and subject-specific toolkits.
 - AI credits/usage limits when AI features ship.
@@ -78,7 +80,7 @@ Pricing and usage limits are hypotheses and must be validated with teachers befo
 - UI: custom CSS design system, responsive RTL/LTR layouts.
 - Whiteboard: Konva + react-konva.
 - PDF rendering: PDF.js.
-- Local recording: MediaRecorder + Canvas captureStream + getUserMedia.
+- Local recording: MediaRecorder + Canvas captureStream + optional microphone getUserMedia.
 - Local persistence: IndexedDB (next milestone).
 - Backend (future): FastAPI + PostgreSQL + SQLAlchemy + Alembic.
 - Hosting (future): Vercel for frontend; a separate API host for backend.
@@ -93,13 +95,12 @@ Pricing and usage limits are hypotheses and must be validated with teachers befo
 - Average teacher satisfaction of 4/5 or higher.
 
 ## 9. Roadmap
-1. Stabilize whiteboard drawing, PDF rendering, recording, and responsive layouts.
+1. Stabilize whiteboard drawing, PDF rendering, microphone recording, and responsive layouts.
 2. Add local lesson persistence with IndexedDB and restore recent work.
-3. Add optional camera picture-in-picture recording and verify audio/video synchronization.
-4. Build Quiz Studio and classroom tools.
-5. Add FastAPI authentication and cloud lesson metadata (not media files).
-6. Add Free/Pro entitlement checks and payment integration.
-7. Run a teacher pilot, fix usability issues, and prepare production launch.
+3. Build Quiz Studio and classroom tools.
+4. Add FastAPI authentication and cloud lesson metadata (not media files).
+5. Add Free/Pro entitlement checks and payment integration.
+6. Run a teacher pilot, fix usability issues, and prepare production launch.
 
 ## 10. Risks and mitigations
 - Browser media support differs: feature-detect MediaRecorder and supported MIME types.
