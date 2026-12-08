@@ -249,6 +249,7 @@ def create_app() -> FastAPI:
             trial_request_status=trial_request.status if trial_request else None,
             trial_request_created_at=trial_request.created_at if trial_request else None,
             trial_request_expires_at=(as_utc(trial_request.created_at) + timedelta(days=5)) if trial_request else None,
+            trial_used=account.trial_used,
         )
 
     @app.post("/api/admin/login", response_model=AdminLoginResponse)
@@ -279,7 +280,7 @@ def create_app() -> FastAPI:
     def admin_trial_requests(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
         require_admin(x_admin_key, authorization)
         rows = db.scalars(select(TrialRequest).order_by(TrialRequest.created_at.desc())).all()
-        return [{"id": r.id, "full_name": r.account.full_name, "email": r.account.email or "", "status": r.status, "created_at": r.created_at} for r in rows]
+        return [{"id": r.id, "full_name": r.account.full_name, "email": r.account.email or "", "status": ("expired" if r.status == "pending" and as_utc(r.created_at) + timedelta(days=5) <= utc_now() else r.status), "created_at": r.created_at} for r in rows]
 
     @app.post("/api/admin/trial-requests/{request_id}/{action}")
     def review_trial_request(request_id: int, action: str, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
@@ -289,7 +290,11 @@ def create_app() -> FastAPI:
         row = db.get(TrialRequest, request_id)
         if row is None: raise HTTPException(status_code=404, detail="Trial request not found")
         if row.status != "pending": raise HTTPException(status_code=409, detail="Trial request already reviewed")
-        now = utc_now(); row.status = "approved" if action == "approve" else "rejected"; row.reviewed_at = now
+        now = utc_now()
+        if as_utc(row.created_at) + timedelta(days=5) <= now:
+            row.status = "expired"; row.reviewed_at = now; db.commit()
+            raise HTTPException(status_code=409, detail="انتهت صلاحية طلب التجربة بعد 5 أيام")
+        row.status = "approved" if action == "approve" else "rejected"; row.reviewed_at = now
         if action == "approve":
             row.account.active_plan = "plus"; row.account.expires_at = now + timedelta(days=5); row.account.trial_used = True
         db.commit()
