@@ -10,6 +10,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
 }) {
   const t = (ar: string, en: string) => english ? en : ar;
   const [info, setInfo] = useState<SubscriptionInfo>({ plan: 'free', status: 'free', expires_at: null, pending_request_id: null, pending_plan: null });
+  const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [plan, setPlan] = useState<'plus' | 'pro'>('plus');
@@ -30,7 +31,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     setLoading(true); setError(''); setMessage('');
     try {
       const result = await createPaymentRequest({
-        full_name: name.trim(), phone: phone.trim(), plan, transaction_reference: reference.trim(),
+        email: email.trim().toLowerCase(), full_name: name.trim(), phone: phone.trim(), plan, transaction_reference: reference.trim(),
       }, token || undefined);
       if (result.access_token) onToken(result.access_token);
       setMessage(t('تم استلام طلبك رقم ' + result.request_id + '. هنراجع التحويل ونفعّل الباقة بعد التأكد من وصول المبلغ.', 'Request #' + result.request_id + ' received. We will verify the transfer and activate your plan.'));
@@ -62,6 +63,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
       <div className="cash-number"><span>{t('رقم فودافون كاش','Vodafone Cash number')}</span><strong>{cashNumber || t('01022012702','To be configured')}</strong></div>
       {!cashNumber && <p className="subscription-warning">{t('حوّل قيمة الاشتراك على الرقم الموضح، ثم أدخل رقم العملية لتأكيد طلبك. التفعيل بعد مراجعة التحويل.', 'Transfer the subscription amount to the displayed number, then enter the transaction reference to confirm your request. Activation follows payment review.')}</p>}
       <div className="subscription-fields">
+        <label className="wide">{t('البريد الإلكتروني المسجل بالحساب','Registered account email')}<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email"/></label>
         <label>{t('الاسم الكامل','Full name')}<input required minLength={2} value={name} onChange={e => setName(e.target.value)} placeholder={t('اسم المدرس','Teacher name')}/></label>
         <label>{t('رقم الموبايل','Mobile number')}<input required minLength={8} value={phone} onChange={e => setPhone(e.target.value)} placeholder="01xxxxxxxxx"/></label>
         <label className="wide">{t('رقم العملية / مرجع التحويل','Transaction reference')}<input required minLength={3} value={reference} onChange={e => setReference(e.target.value)} placeholder={t('اكتب رقم العملية الظاهر في رسالة التحويل','Enter the transaction reference from the transfer message')}/></label>
