@@ -83,7 +83,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
   const [resultsMode, setResultsMode] = useState(false);
   const [attemptError, setAttemptError] = useState('');
   const [publishingId, setPublishingId] = useState('');
-  const [publishedCodes, setPublishedCodes] = useState<Record<string, string>>(() => JSON.parse(localStorage.getItem('darsana-published-quizzes') || '{}'));
+  const [publishedCodes, setPublishedCodes] = useState<Record<string, { share_code: string; server_id: number }>>(() => JSON.parse(localStorage.getItem('darsana-published-quizzes') || '{}'));
   const [remoteAttempts, setRemoteAttempts] = useState<Attempt[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteError, setRemoteError] = useState('');
@@ -168,7 +168,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     } catch (e) { console.error(e); setAttemptError(t('تعذر حفظ المحاولة على هذا الجهاز. حاول مرة أخرى.','Could not save this attempt on this device. Please try again.')); }
     finally { setSavingAttempt(false); }
   };
-  const average = attempts.length ? Math.round(allAttempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / attempts.length) : 0;
+  const allAttempts = [...attempts, ...remoteAttempts].sort((a, b) => b.submittedAt - a.submittedAt);\n  const average = allAttempts.length ? Math.round(allAttempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / allAttempts.length) : 0;
   const publish = async (quiz: Quiz) => {
     const existing = publishedCodes[quiz.id];\n    if (existing) { const shareUrl = window.location.origin + '/quiz/' + (typeof existing === 'string' ? existing : existing.share_code); try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ } alert(t('رابط الاختبار: ' + shareUrl, 'Quiz link: ' + shareUrl)); return; }
     setPublishingId(quiz.id);
