@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { publishQuiz, type PublishedQuiz } from '../quizApi';
 import { ArrowRight, Check, CircleHelp, Download, Eye, FileQuestion, Plus, Save, Trash2, X, ClipboardList, Users, Trophy } from 'lucide-react';
 
 type Question = { id: string; prompt: string; options: string[]; answer: number };
@@ -81,6 +82,8 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
   const [savingAttempt, setSavingAttempt] = useState(false);
   const [resultsMode, setResultsMode] = useState(false);
   const [attemptError, setAttemptError] = useState('');
+  const [publishingId, setPublishingId] = useState('');
+  const [publishedCodes, setPublishedCodes] = useState<Record<string, string>>({});
 
   const refresh = async () => {
     setLoading(true);
@@ -141,6 +144,22 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     finally { setSavingAttempt(false); }
   };
   const average = attempts.length ? Math.round(attempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / attempts.length) : 0;
+  const publish = async (quiz: Quiz) => {
+    if (publishedCodes[quiz.id]) { await navigator.clipboard.writeText(window.location.origin + '/quiz/' + publishedCodes[quiz.id]); alert(t('تم نسخ رابط الاختبار.','Quiz link copied.')); return; }
+    setPublishingId(quiz.id);
+    try {
+      const created: PublishedQuiz = await publishQuiz({ title: quiz.title, subject: quiz.subject, questions: quiz.questions.map(q => ({ prompt: q.prompt, options: q.options, answer: q.answer })) });
+      const owners = JSON.parse(localStorage.getItem('darsana-owner-tokens') || '{}') as Record<string, string>;
+      owners[String(created.id)] = created.manage_token;
+      localStorage.setItem('darsana-owner-tokens', JSON.stringify(owners));
+      const links = { ...publishedCodes, [quiz.id]: created.share_code };
+      setPublishedCodes(links);
+      const shareUrl = window.location.origin + created.share_url_path;
+      try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ }
+      alert(t('تم نشر الاختبار! رابط الطلاب:\\n' + shareUrl + '\\n\\nرمز إدارة النتائج (احتفظ به ولا تشاركه):\\n' + created.manage_token, 'Quiz published! Student link:\\n' + shareUrl + '\\n\\nTeacher management token (keep private):\\n' + created.manage_token));
+    } catch (e) { alert(e instanceof Error ? e.message : t('تعذر نشر الاختبار.','Could not publish quiz.')); }
+    finally { setPublishingId(''); }
+  };
 
   return <section className="page-content quiz-page">
     <div className="welcome-row">
@@ -173,9 +192,9 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
       {attempts.length ? <div className="quiz-results-list">{attempts.map(a => <article className="quiz-result-row" key={a.id}><div className="quiz-result-avatar">{a.studentName.trim().slice(0,1).toUpperCase()}</div><div className="quiz-result-student"><b>{a.studentName}</b><span>{a.quizTitle}{a.subject ? ' · ' + a.subject : ''}</span><small>{new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-result-grade"><b>{a.score}/{a.total}</b><span>{Math.round(a.score / Math.max(a.total, 1) * 100)}%</span></div></article>)}</div> : <div className="empty-state"><div className="empty-illustration"><ClipboardList size={27}/></div><b>{t('لا توجد نتائج حتى الآن','No results yet')}</b><p>{t('عندما يحل طالب اختبارًا من هذا الجهاز، ستظهر محاولته هنا.','When a student completes a quiz on this device, their attempt will appear here.')}</p></div>}
     </div> : <>
       <div className="quiz-stats"><div><FileQuestion/><b>{quizzes.length}</b><span>{t('اختبار محفوظ','Saved quizzes')}</span></div><div><CircleHelp/><b>{quizzes.reduce((n, q) => n + q.questions.length, 0)}</b><span>{t('سؤال','Questions')}</span></div></div>
-      {loading ? <div className="empty-state">{t('جاري تحميل الاختبارات...','Loading quizzes...')}</div> : error ? <div className="empty-state"><b>{error}</b><button className="outline-btn" onClick={() => void refresh()}>{t('إعادة المحاولة','Retry')}</button></div> : quizzes.length === 0 ? <div className="empty-state"><div className="empty-illustration"><FileQuestion size={27}/></div><b>{t('لسه معندكش اختبارات','No quizzes yet')}</b><p>{t('أنشئ أول اختبار وأضف أسئلتك وحدد الإجابات الصحيحة.','Create your first quiz, add questions, and set the correct answers.')}</p><button className="primary-btn" onClick={createQuiz}><Plus size={16}/>{t('إنشاء أول اختبار','Create first quiz')}</button></div> : <div className="quiz-list">{quizzes.map(quiz => <article className="quiz-card" key={quiz.id}><div className="quiz-card-icon"><FileQuestion size={20}/></div><div className="quiz-card-copy"><b>{quiz.title}</b><span>{quiz.subject || t('بدون مادة محددة','No subject')} · {quiz.questions.length} {t('سؤال','questions')}</span><small>{new Date(quiz.updatedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-card-actions"><button onClick={() => beginPreview(quiz)} title={t('فتح وضع الطالب','Open student mode')}><Eye size={16}/></button><button onClick={() => { setResultsMode(true); setEditing(null); setPreview(null); }} title={t('عرض النتائج','View results')}><ClipboardList size={16}/></button><button onClick={() => setEditing(quiz)} title={t('تعديل','Edit')}><PencilIcon/></button><button onClick={() => exportQuiz(quiz)} title={t('تصدير JSON','Export JSON')}><Download size={16}/></button><button className="danger" onClick={() => void remove(quiz)} title={t('حذف','Delete')}><Trash2 size={16}/></button></div></article>)}</div>}
+      {loading ? <div className="empty-state">{t('جاري تحميل الاختبارات...','Loading quizzes...')}</div> : error ? <div className="empty-state"><b>{error}</b><button className="outline-btn" onClick={() => void refresh()}>{t('إعادة المحاولة','Retry')}</button></div> : quizzes.length === 0 ? <div className="empty-state"><div className="empty-illustration"><FileQuestion size={27}/></div><b>{t('لسه معندكش اختبارات','No quizzes yet')}</b><p>{t('أنشئ أول اختبار وأضف أسئلتك وحدد الإجابات الصحيحة.','Create your first quiz, add questions, and set the correct answers.')}</p><button className="primary-btn" onClick={createQuiz}><Plus size={16}/>{t('إنشاء أول اختبار','Create first quiz')}</button></div> : <div className="quiz-list">{quizzes.map(quiz => <article className="quiz-card" key={quiz.id}><div className="quiz-card-icon"><FileQuestion size={20}/></div><div className="quiz-card-copy"><b>{quiz.title}</b><span>{quiz.subject || t('بدون مادة محددة','No subject')} · {quiz.questions.length} {t('سؤال','questions')}</span><small>{new Date(quiz.updatedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small></div><div className="quiz-card-actions"><button onClick={() => beginPreview(quiz)} title={t('فتح وضع الطالب','Open student mode')}><Eye size={16}/></button><button onClick={() => void publish(quiz)} disabled={publishingId === quiz.id} title={t('نشر ومشاركة رابط','Publish and share')}><span>{publishingId === quiz.id ? '…' : publishedCodes[quiz.id] ? '↗' : '🌐'}</span></button><button onClick={() => { setResultsMode(true); setEditing(null); setPreview(null); }} title={t('عرض النتائج','View results')}><ClipboardList size={16}/></button><button onClick={() => setEditing(quiz)} title={t('تعديل','Edit')}><PencilIcon/></button><button onClick={() => exportQuiz(quiz)} title={t('تصدير JSON','Export JSON')}><Download size={16}/></button><button className="danger" onClick={() => void remove(quiz)} title={t('حذف','Delete')}><Trash2 size={16}/></button></div></article>)}</div>}
     </>}
-    <div className="local-privacy-note">{t('الاختبارات والمحاولات محفوظة محليًا داخل متصفحك. مشاركة رابط للطلاب وجمع إجاباتهم من أجهزة مختلفة تحتاج ربط خادم في المرحلة التالية.','Quizzes and attempts are stored locally in this browser. Sharing links and collecting answers from other devices requires a backend in a later phase.')}</div>
+    <div className="local-privacy-note">{t('الاختبارات المحلية محفوظة على جهازك. النشر يحتاج إعداد رابط الخادم VITE_API_BASE_URL وتشغيل الـ Backend.','Quizzes and attempts are stored locally in this browser. Sharing links and collecting answers from other devices requires a backend in a later phase.')}</div>
   </section>;
 }
 
