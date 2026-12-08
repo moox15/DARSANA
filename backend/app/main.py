@@ -285,7 +285,7 @@ def create_app() -> FastAPI:
         account = require_account(authorization, db)
         rows = db.scalars(select(SupportConversation).where(SupportConversation.account_id == account.id).order_by(SupportConversation.updated_at.desc())).all()
         return [{"id": r.id, "subject": r.subject, "status": r.status, "updated_at": r.updated_at,
-                 "last_message": r.messages[-1].body if r.messages else ""} for r in rows]
+                 "last_message": max(r.messages, key=lambda item: item.id).body if r.messages else ""} for r in rows]
 
     @app.get("/api/support/conversations/{conversation_id}/messages")
     def teacher_support_messages(conversation_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
