@@ -56,7 +56,7 @@ After deploying the frontend, update the backend's `CORS_ORIGINS` to its exact p
 ## Manual subscriptions (Vodafone Cash MVP)
 
 - Set `DARSANA_ADMIN_KEY` to a long random secret in the API host environment. Never put this key in the frontend.
-- Set `VITE_VODAFONE_CASH_NUMBER` in the frontend host to the receiving wallet number.
+- Set `VITE_VODAFONE_CASH_NUMBER` in the frontend host to the real receiving wallet number. Leave it unset until the wallet is ready; the payment form remains disabled without it.
 - Teachers submit their name, phone, selected plan, and transfer reference from the Plans page. The API stores a hashed browser access token and creates a pending request.
 - Plus costs 50 EGP per 30-day period; Pro costs 100 EGP per 30-day period. Prices are enforced by the API, not accepted from the browser.
 - Admin review screen: open `/admin/subscriptions` on the deployed frontend and enter the `DARSANA_ADMIN_KEY`. Verify the money arrived in the wallet before approving.
