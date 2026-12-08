@@ -9,7 +9,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) { let message = 'حدث خطأ أثناء الاتصال بالخادم.'; try { const body = await response.json(); message = body.detail || message; } catch { /* fallback */ } throw new Error(message); }
   return response.json() as Promise<T>;
 }
-export function publishQuiz(quiz: { title: string; subject: string; questions: ApiQuestion[] }) { return request<PublishedQuiz>('/api/quizzes', { method: 'POST', body: JSON.stringify(quiz) }); }
+export function publishQuiz(quiz: { title: string; subject: string; questions: ApiQuestion[] }, subscriptionToken: string) { return request<PublishedQuiz>('/api/quizzes', { method: 'POST', headers: { 'X-Subscription-Token': subscriptionToken }, body: JSON.stringify(quiz) }); }
 export function getPublicQuiz(code: string) { return request<PublicQuiz>('/api/public/quizzes/' + encodeURIComponent(code)); }
 export function submitPublicAttempt(code: string, studentName: string, answers: Record<number, number>) { return request<{ score: number; total: number; percentage: number; submitted_at: string }>('/api/public/quizzes/' + encodeURIComponent(code) + '/attempts', { method: 'POST', body: JSON.stringify({ student_name: studentName, answers }) }); }
-export function getTeacherResults(quizId: number, token: string) { return request<ApiAttempt[]>('/api/teacher/quizzes/' + quizId + '/results', { headers: { Authorization: 'Bearer ' + token } }); }
+export function getTeacherResults(quizId: number, token: string, subscriptionToken: string) { return request<ApiAttempt[]>('/api/teacher/quizzes/' + quizId + '/results', { headers: { Authorization: 'Bearer ' + token, 'X-Subscription-Token': subscriptionToken } }); }
