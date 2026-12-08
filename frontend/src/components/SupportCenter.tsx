@@ -56,15 +56,15 @@ export default function SupportCenter({ mode, token }: Props) {
   const refreshMessages = useCallback(async (id: number) => {
     try {
       setMessages(admin ? await getAdminSupportMessages(id, token) : await getSupportMessages(id, token));
-      if (admin) {
-        const data = await getAdminSupportNote(id, token);
-        setNote(data.note);
-      }
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذر تحميل الرسائل'); }
   }, [admin, token]);
 
   useEffect(() => { void refreshRows(); const timer = window.setInterval(() => { void refreshRows(); }, 8000); return () => window.clearInterval(timer); }, [refreshRows]);
   useEffect(() => { if (selected !== null) { void refreshMessages(selected); const timer = window.setInterval(() => { void refreshMessages(selected); }, 5000); return () => window.clearInterval(timer); } }, [selected, refreshMessages]);
+  useEffect(() => {
+    if (admin && selected !== null) getAdminSupportNote(selected, token).then(data => setNote(data.note)).catch(() => {});
+    else setNote('');
+  }, [admin, selected, token]);
 
   const startConversation = async () => {
     if (subject.trim().length < 3 || (!draft.trim() && !attachment)) return;
