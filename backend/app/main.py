@@ -156,6 +156,12 @@ def create_app() -> FastAPI:
         db: Session = Depends(get_db),
     ):
         account = require_account(authorization, db)
+        submitted_email = payload.email.strip().lower()
+        registered_email = (account.email or "").strip().lower()
+        if not registered_email:
+            raise HTTPException(status_code=400, detail="لا يوجد بريد إلكتروني مسجل لهذا الحساب")
+        if submitted_email != registered_email:
+            raise HTTPException(status_code=403, detail="البريد الإلكتروني لا يطابق البريد المسجل بالحساب")
         account.full_name = payload.full_name.strip()
         account.phone = payload.phone.strip()
         access_token = None
@@ -312,7 +318,7 @@ def create_app() -> FastAPI:
         rows = db.scalars(select(PaymentRequest).order_by(PaymentRequest.created_at.desc())).all()
         return [
             AdminPaymentRequest(
-                id=row.id, full_name=row.account.full_name, phone=row.account.phone,
+                id=row.id, email=row.account.email or "", full_name=row.account.full_name, phone=row.account.phone,
                 plan=row.plan, amount_egp=row.amount_egp,
                 transaction_reference=row.transaction_reference, status=row.status,
                 created_at=row.created_at,
