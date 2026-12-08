@@ -204,6 +204,8 @@ def auth_me(authorization: str | None = Header(default=None), db: Session = Depe
         access_token="", id=account.id, full_name=account.full_name,
         email=account.email or "", plan=current_plan_for_auth(account),
         expires_at=account.expires_at,
+        welcome_trial_expires_at=account.welcome_trial_expires_at,
+        referral_code=account.referral_code,
     )
 
 
