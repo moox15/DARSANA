@@ -94,6 +94,15 @@ def create_app() -> FastAPI:
             return "free"
         return account.active_plan if as_utc(account.expires_at) > utc_now() else "free"
 
+    def require_active_paid(subscription_token: str | None, db: Session) -> SubscriptionAccount:
+        account = require_account(
+            f"Bearer {subscription_token}" if subscription_token else None,
+            db,
+        )
+        if current_plan(account) not in {"plus", "pro"}:
+            raise HTTPException(status_code=402, detail="An active Plus or Pro subscription is required")
+        return account
+
     @app.get("/health")
     def health():
         return {"status": "ok", "app": "DARSANA API", "version": "0.2.0"}
@@ -209,7 +218,12 @@ def create_app() -> FastAPI:
         return {"status": "rejected"}
 
     @app.post("/api/quizzes", response_model=TeacherQuizCreated, status_code=201)
-    def create_quiz(payload: QuizCreate, db: Session = Depends(get_db)):
+    def create_quiz(
+        payload: QuizCreate,
+        x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
+        db: Session = Depends(get_db),
+    ):
+        require_active_paid(x_subscription_token, db)
         for question in payload.questions:
             if question.answer >= len(question.options):
                 raise HTTPException(status_code=422, detail="Correct answer index is outside the options")
@@ -269,8 +283,10 @@ def create_app() -> FastAPI:
     def get_results(
         quiz_id: int,
         authorization: str | None = Header(default=None),
+        x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
         db: Session = Depends(get_db),
     ):
+        require_active_paid(x_subscription_token, db)
         require_quiz_owner(quiz_id, authorization, db)
         return db.scalars(
             select(Attempt).where(Attempt.quiz_id == quiz_id).order_by(Attempt.submitted_at.desc())
@@ -279,8 +295,10 @@ def create_app() -> FastAPI:
     @app.get("/api/teacher/quizzes", response_model=list[TeacherQuizSummary])
     def list_teacher_quizzes(
         authorization: str | None = Header(default=None),
+        x_subscription_token: str | None = Header(default=None, alias="X-Subscription-Token"),
         db: Session = Depends(get_db),
     ):
+        require_active_paid(x_subscription_token, db)
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(status_code=401, detail="Owner token required")
         token = authorization.removeprefix("Bearer ").strip()
