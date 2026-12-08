@@ -6,6 +6,7 @@ import {
   getAdminOverview, getAdminTeachers, getAdminTrialRequests, reviewTrialRequest, assignTeacherPlan,
   getAdminWelcomeTrials, reviewAdminWelcomeTrial,
   type AdminPaymentRequest, type AdminOverview, type AdminTeacher, type AdminTrialRequest, type AdminWelcomeTrial,
+  getAdminInstallAnnouncement, saveAdminInstallAnnouncement, type InstallAnnouncement,
 } from '../subscriptionApi';
 
 type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'welcome' | 'support';
@@ -27,6 +28,8 @@ export default function AdminSubscriptionsPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [installAnnouncement, setInstallAnnouncement] = useState<InstallAnnouncement>({ enabled: false, message: 'تقدر تثبّت درسنا على موبايلك وتفتحه مباشرة من الشاشة الرئيسية، زي أي تطبيق.' });
+  const [announcementSaving, setAnnouncementSaving] = useState(false);
 
   const loadDashboard = async (token = adminToken) => {
     setLoading(true); setError('');
@@ -34,8 +37,8 @@ export default function AdminSubscriptionsPage() {
       const [stats, teacherRows, paymentRows, trialRows] = await Promise.all([
         getAdminOverview(token), getAdminTeachers(token), getAdminPaymentRequests(token), getAdminTrialRequests(token),
       ]);
-      const welcomeRows = await getAdminWelcomeTrials(token);
-      setOverview(stats); setTeachers(teacherRows); setRows(paymentRows); setTrials(trialRows); setWelcomeTrials(welcomeRows); setLoaded(true);
+      const [welcomeRows, announcement] = await Promise.all([getAdminWelcomeTrials(token), getAdminInstallAnnouncement(token)]);
+      setOverview(stats); setTeachers(teacherRows); setRows(paymentRows); setTrials(trialRows); setWelcomeTrials(welcomeRows); setInstallAnnouncement(announcement); setLoaded(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر تحميل بيانات لوحة التحكم');
       if (String(e).includes('401')) { sessionStorage.removeItem('darsana-admin-session'); setAdminToken(''); }
@@ -132,6 +135,14 @@ export default function AdminSubscriptionsPage() {
     {loading && <p style={muted}>جاري تحديث البيانات...</p>}
     {tab === 'welcome' && <div style={{ display: 'grid', gap: 12 }}>{welcomeTrials.map(row => <article key={row.id} style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}><div><b>#{row.id} · {row.full_name}</b><p style={muted}>{row.email || '—'} · {date(row.created_at)} · تنتهي التجربة: {date(row.expires_at)}</p><small style={muted}>الحالة: {row.status} · {row.referred_by_id ? 'Referrer #' + row.referred_by_id : 'بدون إحالة'}</small></div>{row.status === 'pending' && <div style={{display:'flex',gap:8}}><button style={{...button,background:'#e9f7ef',color:'#176b3a'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'approve')}><Check size={15}/> تأكيد</button><button style={{...button,color:'#b42318'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'reject')}><X size={15}/> رفض</button></div>}</article>)}{welcomeTrials.length===0 && <div style={panel}>لا توجد حسابات جديدة للمراجعة.</div>}</div>}
     {tab === 'support' && <SupportCenter mode="admin" token={adminToken}/>} 
+    {tab === 'overview' && <div style={{ ...panel, marginBottom: 14 }}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div><b>رسالة تثبيت التطبيق للمستخدمين</b><p style={muted}>فعّل الرسالة لعرضها داخل حسابات المستخدمين، أو أوقفها في أي وقت.</p></div>
+        <label style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={installAnnouncement.enabled} onChange={e=>setInstallAnnouncement(current=>({...current,enabled:e.target.checked}))}/> إظهار الرسالة</label>
+      </div>
+      <textarea value={installAnnouncement.message} onChange={e=>setInstallAnnouncement(current=>({...current,message:e.target.value}))} maxLength={1000} rows={3} style={{width:'100%',boxSizing:'border-box',margin:'12px 0',padding:12,border:'1px solid #dce1e8',borderRadius:10,font:'inherit'}}/>
+      <button style={{...button,background:'#244c82',color:'#fff',border:0}} disabled={announcementSaving||loading||!installAnnouncement.message.trim()} onClick={async()=>{setAnnouncementSaving(true);setError('');try{const saved=await saveAdminInstallAnnouncement(adminToken,installAnnouncement);setInstallAnnouncement(saved);}catch(e){setError(e instanceof Error?e.message:'تعذر حفظ رسالة التثبيت');}finally{setAnnouncementSaving(false);}}}>{announcementSaving?'جاري الحفظ...':'حفظ وإرسال للمستخدمين'}</button>
+    </div>}
     {tab === 'overview' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: 12 }}>
       {stats.map(item => <div key={item.label} style={panel}><div style={{ display: 'flex', justifyContent: 'space-between', color: '#687386' }}><span style={{ fontSize: 13 }}>{item.label}</span><item.icon size={19}/></div><strong style={{ display: 'block', fontSize: 27, marginTop: 14, color: '#172b4d' }}>{item.value}</strong></div>)}
       <div style={{ ...panel, gridColumn: '1 / -1' }}><b>آخر طلبات الاشتراك</b><div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}><thead><tr><th style={{ padding: 9 }}>المدرس</th><th>البريد الإلكتروني</th><th>الباقة</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>{rows.slice(0,5).map(row => <tr key={row.id}><td style={{ padding: 9, borderTop: '1px solid #edf0f4' }}>{row.full_name}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.email || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.plan.toUpperCase()}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.amount_egp} ج.م</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.status}</td></tr>)}</tbody></table>{rows.length === 0 && <p style={muted}>لا توجد طلبات حتى الآن.</p>}</div></div>
