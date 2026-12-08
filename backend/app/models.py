@@ -54,6 +54,8 @@ class SubscriptionAccount(Base):
     referral_code: Mapped[str | None] = mapped_column(String(16), unique=True, index=True, nullable=True)
     referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="SET NULL"), nullable=True, index=True)
     welcome_trial_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    welcome_trial_review_status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    welcome_trial_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     payment_requests: Mapped[list["PaymentRequest"]] = relationship(back_populates="account", cascade="all, delete-orphan")
 
