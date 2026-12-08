@@ -242,3 +242,13 @@
 .app .canvas-empty span,.app .canvas-topline,.app .page-controls{font-size:12px}
 .app .page-tabs button{font-size:12px;padding:9px 14px}
 .app .primary-btn,.app .outline-btn{font-size:12px}
+
+
+/* Whiteboard shape and sticker palette */
+.board-shape-tools button{min-width:36px;height:36px;border:1px solid #dfe7e2;border-radius:9px;background:#fff;color:#315b91;font-size:22px;line-height:1;cursor:pointer}
+.board-shape-tools button:hover{background:#eef4ff;border-color:#9db4df;transform:translateY(-1px)}
+.board-sticker-picker{position:absolute;z-index:30;display:grid;grid-template-columns:repeat(8,38px);gap:5px;padding:10px;background:#fff;border:1px solid #dce5df;border-radius:14px;box-shadow:0 12px 35px rgba(20,40,30,.16);margin-top:54px}
+.board-sticker-picker button{height:36px;border:0;border-radius:8px;background:#f4f7fa;font-size:22px;cursor:pointer}
+.board-sticker-picker button:hover{background:#e7efff;transform:scale(1.08)}
+@media(max-width:760px){.board-shape-tools{flex-wrap:wrap}.board-sticker-picker{grid-template-columns:repeat(6,36px);margin-top:95px}}
+.support-center input,.support-center textarea,.support-center select{font:inherit}
