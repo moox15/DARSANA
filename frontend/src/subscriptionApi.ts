@@ -154,3 +154,46 @@ export async function getAdminInstallAnnouncement(token: string): Promise<Instal
 export async function saveAdminInstallAnnouncement(token: string, payload: InstallAnnouncement): Promise<InstallAnnouncement> {
   return apiRequest<InstallAnnouncement>('/api/admin/install-announcement', { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
 }
+
+
+export type TeacherNotification = { id: number; title: string; body: string; type: string; created_at: string; read: boolean };
+export type NotificationList = { items: TeacherNotification[]; unread_count: number };
+export async function getTeacherNotifications(token: string): Promise<NotificationList> {
+  return apiRequest('/api/teacher/notifications', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function markTeacherNotificationRead(id: number, token: string) {
+  return apiRequest('/api/teacher/notifications/' + id + '/read', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+}
+export type AdminNotification = { id: number; title: string; body: string; audience: string; type: string; active: boolean; created_at: string };
+export async function getAdminNotifications(token: string): Promise<AdminNotification[]> {
+  return apiRequest('/api/admin/notifications', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function createAdminNotification(token: string, payload: { title: string; body: string; audience: 'all'; type: string }) {
+  return apiRequest<AdminNotification>('/api/admin/notifications', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+}
+export async function deleteAdminNotification(id: number, token: string) {
+  return apiRequest('/api/admin/notifications/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+}
+export type PublicPost = { id: number; title: string; body: string; type: string; published: boolean; created_at: string; updated_at: string };
+export async function getPublicPosts(): Promise<PublicPost[]> {
+  return apiRequest('/api/public/posts');
+}
+export async function getAdminPosts(token: string): Promise<PublicPost[]> {
+  return apiRequest('/api/admin/posts', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function createAdminPost(token: string, payload: Pick<PublicPost, 'title' | 'body' | 'type' | 'published'>) {
+  return apiRequest<PublicPost>('/api/admin/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+}
+export async function updateAdminPost(id: number, token: string, payload: Pick<PublicPost, 'title' | 'body' | 'type' | 'published'>) {
+  return apiRequest<PublicPost>('/api/admin/posts/' + id, { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) });
+}
+export async function deleteAdminPost(id: number, token: string) {
+  return apiRequest('/api/admin/posts/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+}
+export async function activateAdminWeeklyTrial(token: string) {
+  return apiRequest<{ affected: number; expires_at: string }>('/api/admin/weekly-trial/activate', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({}) });
+}
+export type WeeklyTrialState = { id: number; title: string; body: string; expires_at: string; active: boolean };
+export async function getWeeklyTrialState(): Promise<WeeklyTrialState | null> {
+  return apiRequest('/api/public/weekly-trial');
+}
