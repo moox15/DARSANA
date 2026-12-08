@@ -69,6 +69,26 @@ def create_app() -> FastAPI:
             if "account_id" not in cols:
                 with engine.begin() as connection:
                     connection.execute(text("ALTER TABLE quizzes ADD COLUMN account_id INTEGER"))
+        # Backfill support chat fields for existing deployments.
+        inspector = inspect(engine)
+        with engine.begin() as connection:
+            if "support_conversations" in inspector.get_table_names():
+                cols = {item["name"] for item in inspector.get_columns("support_conversations")}
+                additions = {
+                    "priority": "VARCHAR(16) NOT NULL DEFAULT 'normal'",
+                    "admin_unread": "INTEGER NOT NULL DEFAULT 0",
+                    "teacher_unread": "INTEGER NOT NULL DEFAULT 0",
+                    "admin_note": "VARCHAR(2000) NOT NULL DEFAULT ''",
+                    "rating": "INTEGER",
+                    "rating_comment": "VARCHAR(1000) NOT NULL DEFAULT ''",
+                }
+                for name, kind in additions.items():
+                    if name not in cols: connection.execute(text(f"ALTER TABLE support_conversations ADD COLUMN {name} {kind}"))
+            if "support_messages" in inspector.get_table_names():
+                cols = {item["name"] for item in inspector.get_columns("support_messages")}
+                additions = {"attachment_data": "TEXT", "attachment_name": "VARCHAR(255)", "attachment_type": "VARCHAR(100)"}
+                for name, kind in additions.items():
+                    if name not in cols: connection.execute(text(f"ALTER TABLE support_messages ADD COLUMN {name} {kind}"))
         yield
 
     app = FastAPI(title="DARSANA API", version="0.2.0", lifespan=lifespan)
@@ -266,17 +286,36 @@ def create_app() -> FastAPI:
         return {"status": "assigned", "plan": account.active_plan, "expires_at": account.expires_at}
 
 
-    # Teacher support inbox: authenticated teachers and the admin exchange persistent messages.
+    # Persistent support inbox, private per teacher account.
+    def support_message_dict(message: SupportMessage):
+        return {"id": message.id, "sender": message.sender, "body": message.body,
+                "attachment_data": message.attachment_data, "attachment_name": message.attachment_name,
+                "attachment_type": message.attachment_type, "created_at": message.created_at}
+
+    def validate_attachment(payload: dict):
+        data = payload.get("attachment_data")
+        name = payload.get("attachment_name")
+        mime = payload.get("attachment_type")
+        if data is None and name is None and mime is None: return None, None, None
+        if not isinstance(data, str) or not data.startswith("data:") or len(data) > 3_500_000:
+            raise HTTPException(status_code=413, detail="المرفق غير صالح أو أكبر من الحد المسموح (2.5MB)")
+        if not isinstance(name, str) or len(name) > 255 or not isinstance(mime, str) or mime not in {"image/png", "image/jpeg", "image/webp", "application/pdf"}:
+            raise HTTPException(status_code=422, detail="نوع الملف غير مدعوم")
+        if not data.startswith("data:" + mime + ";base64,"):
+            raise HTTPException(status_code=422, detail="بيانات المرفق غير متطابقة")
+        return data, name, mime
+
     @app.post("/api/support/conversations", status_code=201)
     def create_support_conversation(payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         account = require_account(authorization, db)
         subject = str(payload.get("subject", "")).strip()[:180]
         body = str(payload.get("message", "")).strip()
-        if len(subject) < 3 or not body or len(body) > 4000:
-            raise HTTPException(status_code=422, detail="اكتب عنوانًا ورسالة واضحة (حتى 4000 حرف)")
-        row = SupportConversation(account_id=account.id, subject=subject)
+        if len(subject) < 3 or (not body and not payload.get("attachment_data")) or len(body) > 4000:
+            raise HTTPException(status_code=422, detail="اكتب عنوانًا ورسالة واضحة")
+        attachment = validate_attachment(payload)
+        row = SupportConversation(account_id=account.id, subject=subject, admin_unread=1)
         db.add(row); db.flush()
-        db.add(SupportMessage(conversation_id=row.id, sender="teacher", body=body))
+        db.add(SupportMessage(conversation_id=row.id, sender="teacher", body=body, attachment_data=attachment[0], attachment_name=attachment[1], attachment_type=attachment[2]))
         db.commit(); db.refresh(row)
         return {"id": row.id, "subject": row.subject, "status": row.status, "created_at": row.created_at}
 
@@ -284,15 +323,22 @@ def create_app() -> FastAPI:
     def teacher_support_conversations(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         account = require_account(authorization, db)
         rows = db.scalars(select(SupportConversation).where(SupportConversation.account_id == account.id).order_by(SupportConversation.updated_at.desc())).all()
-        return [{"id": r.id, "subject": r.subject, "status": r.status, "updated_at": r.updated_at,
-                 "last_message": max(r.messages, key=lambda item: item.id).body if r.messages else ""} for r in rows]
+        return [{"id": r.id, "subject": r.subject, "status": r.status, "priority": r.priority, "updated_at": r.updated_at,
+                 "unread_count": r.teacher_unread, "last_message": max(r.messages, key=lambda x: x.id).body if r.messages else "",
+                 "rating": r.rating} for r in rows]
+
+    @app.get("/api/support/unread")
+    def teacher_support_unread(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        return {"unread_count": db.scalar(select(func.coalesce(func.sum(SupportConversation.teacher_unread), 0)).where(SupportConversation.account_id == account.id)) or 0}
 
     @app.get("/api/support/conversations/{conversation_id}/messages")
     def teacher_support_messages(conversation_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         account = require_account(authorization, db)
         row = db.get(SupportConversation, conversation_id)
         if row is None or row.account_id != account.id: raise HTTPException(status_code=404, detail="Conversation not found")
-        return [{"id": m.id, "sender": m.sender, "body": m.body, "created_at": m.created_at} for m in sorted(row.messages, key=lambda x: x.created_at)]
+        row.teacher_unread = 0; db.commit()
+        return [support_message_dict(m) for m in sorted(row.messages, key=lambda x: x.id)]
 
     @app.post("/api/support/conversations/{conversation_id}/messages", status_code=201)
     def teacher_send_support_message(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
@@ -300,26 +346,55 @@ def create_app() -> FastAPI:
         row = db.get(SupportConversation, conversation_id)
         if row is None or row.account_id != account.id: raise HTTPException(status_code=404, detail="Conversation not found")
         body = str(payload.get("body", "")).strip()
-        if not body or len(body) > 4000: raise HTTPException(status_code=422, detail="الرسالة مطلوبة وبحد أقصى 4000 حرف")
-        row.status = "open"; row.updated_at = utc_now()
-        msg = SupportMessage(conversation_id=row.id, sender="teacher", body=body)
+        if (not body and not payload.get("attachment_data")) or len(body) > 4000: raise HTTPException(status_code=422, detail="الرسالة مطلوبة")
+        attachment = validate_attachment(payload)
+        row.status = "open"; row.admin_unread += 1; row.updated_at = utc_now()
+        msg = SupportMessage(conversation_id=row.id, sender="teacher", body=body, attachment_data=attachment[0], attachment_name=attachment[1], attachment_type=attachment[2])
         db.add(msg); db.commit(); db.refresh(msg)
-        return {"id": msg.id, "sender": msg.sender, "body": msg.body, "created_at": msg.created_at}
+        return support_message_dict(msg)
+
+    @app.post("/api/support/conversations/{conversation_id}/rating")
+    def teacher_rate_support(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None or row.account_id != account.id: raise HTTPException(status_code=404, detail="Conversation not found")
+        if row.status != "resolved": raise HTTPException(status_code=409, detail="يمكن تقييم المحادثة بعد حلها فقط")
+        rating = payload.get("rating")
+        if not isinstance(rating, int) or not 1 <= rating <= 5: raise HTTPException(status_code=422, detail="التقييم من 1 إلى 5")
+        row.rating = rating; row.rating_comment = str(payload.get("comment", "")).strip()[:1000]; db.commit()
+        return {"rating": row.rating}
 
     @app.get("/api/admin/support/conversations")
-    def admin_support_conversations(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+    def admin_support_conversations(status_filter: str | None = None, priority: str | None = None, q: str | None = None,
+        authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
         require_admin(x_admin_key, authorization)
-        rows = db.scalars(select(SupportConversation).order_by(SupportConversation.updated_at.desc())).all()
-        return [{"id": r.id, "subject": r.subject, "status": r.status, "updated_at": r.updated_at,
-                 "teacher_name": r.account.full_name, "teacher_email": r.account.email or "",
-                 "last_message": r.messages[-1].body if r.messages else ""} for r in rows]
+        query = select(SupportConversation).join(SubscriptionAccount)
+        if status_filter in {"open", "waiting_teacher", "resolved"}: query = query.where(SupportConversation.status == status_filter)
+        if priority in {"normal", "high", "urgent"}: query = query.where(SupportConversation.priority == priority)
+        if q:
+            term = "%" + q.strip().lower() + "%"
+            query = query.where((SupportConversation.subject.ilike(term)) | (SubscriptionAccount.full_name.ilike(term)) | (SubscriptionAccount.email.ilike(term)))
+        rows = db.scalars(query.order_by(SupportConversation.updated_at.desc())).all()
+        return [{"id": r.id, "subject": r.subject, "status": r.status, "priority": r.priority, "updated_at": r.updated_at,
+                 "unread_count": r.admin_unread, "teacher_name": r.account.full_name, "teacher_email": r.account.email or "",
+                 "last_message": max(r.messages, key=lambda x: x.id).body if r.messages else "", "rating": r.rating} for r in rows]
+
+    @app.get("/api/admin/support/stats")
+    def admin_support_stats(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        return {"open": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "open")) or 0,
+                "waiting_teacher": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "waiting_teacher")) or 0,
+                "urgent": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.priority == "urgent", SupportConversation.status != "resolved")) or 0,
+                "unread": db.scalar(select(func.coalesce(func.sum(SupportConversation.admin_unread), 0))) or 0,
+                "resolved": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "resolved")) or 0}
 
     @app.get("/api/admin/support/conversations/{conversation_id}/messages")
     def admin_support_messages(conversation_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
         require_admin(x_admin_key, authorization)
         row = db.get(SupportConversation, conversation_id)
         if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
-        return [{"id": m.id, "sender": m.sender, "body": m.body, "created_at": m.created_at} for m in sorted(row.messages, key=lambda x: x.created_at)]
+        row.admin_unread = 0; db.commit()
+        return [support_message_dict(m) for m in sorted(row.messages, key=lambda x: x.id)]
 
     @app.post("/api/admin/support/conversations/{conversation_id}/messages", status_code=201)
     def admin_send_support_message(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
@@ -327,11 +402,12 @@ def create_app() -> FastAPI:
         row = db.get(SupportConversation, conversation_id)
         if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
         body = str(payload.get("body", "")).strip()
-        if not body or len(body) > 4000: raise HTTPException(status_code=422, detail="Message is required (max 4000 characters)")
-        row.status = "waiting_teacher"; row.updated_at = utc_now()
-        msg = SupportMessage(conversation_id=row.id, sender="admin", body=body)
+        if (not body and not payload.get("attachment_data")) or len(body) > 4000: raise HTTPException(status_code=422, detail="Message or attachment is required")
+        attachment = validate_attachment(payload)
+        row.status = "waiting_teacher"; row.teacher_unread += 1; row.updated_at = utc_now()
+        msg = SupportMessage(conversation_id=row.id, sender="admin", body=body, attachment_data=attachment[0], attachment_name=attachment[1], attachment_type=attachment[2])
         db.add(msg); db.commit(); db.refresh(msg)
-        return {"id": msg.id, "sender": msg.sender, "body": msg.body, "created_at": msg.created_at}
+        return support_message_dict(msg)
 
     @app.post("/api/admin/support/conversations/{conversation_id}/status")
     def admin_set_support_status(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
@@ -342,6 +418,31 @@ def create_app() -> FastAPI:
         if next_status not in {"open", "waiting_teacher", "resolved"}: raise HTTPException(status_code=422, detail="Invalid status")
         row.status = next_status; row.updated_at = utc_now(); db.commit()
         return {"status": row.status}
+
+    @app.post("/api/admin/support/conversations/{conversation_id}/priority")
+    def admin_set_support_priority(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        priority = payload.get("priority")
+        if priority not in {"normal", "high", "urgent"}: raise HTTPException(status_code=422, detail="Invalid priority")
+        row.priority = priority; db.commit()
+        return {"priority": row.priority}
+
+    @app.post("/api/admin/support/conversations/{conversation_id}/notes")
+    def admin_set_support_note(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        row.admin_note = str(payload.get("note", ""))[:2000]; db.commit()
+        return {"note": row.admin_note}
+
+    @app.get("/api/admin/support/conversations/{conversation_id}/notes")
+    def admin_get_support_note(conversation_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        return {"note": row.admin_note}
 
     @app.get("/api/admin/overview")
     def admin_overview(
