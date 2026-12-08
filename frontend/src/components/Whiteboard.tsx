@@ -232,9 +232,14 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const confirmTextItem = () => {
     if (!textDraft.trim()) return;
     snapshot();
-    const id = Date.now();
-    updateItems(old => [...old, { id, tool: 'text', text: textDraft.trim(), x: textPosition.x, y: textPosition.y, color, width: textFontSize, fontSize: textFontSize, fontFamily: textFontFamily, fontStyle: `${textBold ? 'bold' : 'normal'} ${textItalic ? 'italic' : 'normal'}`, align: textAlign }]);
-    setSelectedItemId(id);
+    const style = { text: textDraft.trim(), color, width: textFontSize, fontSize: textFontSize, fontFamily: textFontFamily, fontStyle: `${textBold ? 'bold' : 'normal'} ${textItalic ? 'italic' : 'normal'}`, align: textAlign };
+    if (selectedItemId !== null && items.some(item => item.id === selectedItemId && item.tool === 'text')) {
+      updateItems(old => old.map(item => item.id === selectedItemId ? { ...item, ...style } : item));
+    } else {
+      const id = Date.now();
+      updateItems(old => [...old, { id, tool: 'text', x: textPosition.x, y: textPosition.y, ...style }]);
+      setSelectedItemId(id);
+    }
     setTool('hand');
     setTextDialogOpen(false);
   };
