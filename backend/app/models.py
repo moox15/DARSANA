@@ -130,3 +130,10 @@ class SupportMessage(Base):
     attachment_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     conversation: Mapped[SupportConversation] = relationship(back_populates="messages")
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(String(4000), default="", nullable=False)
