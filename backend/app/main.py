@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest
 from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
         inspector = inspect(engine)
         if "subscription_accounts" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("subscription_accounts")}
-            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP"}
+            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE"}
             with engine.begin() as connection:
                 for name, kind in additions.items():
                     if name not in cols:
@@ -212,6 +212,51 @@ def create_app() -> FastAPI:
         if payload.email.strip().lower() != email or not secrets.compare_digest(payload.password, password):
             raise HTTPException(status_code=401, detail="بيانات دخول الأدمن غير صحيحة")
         return AdminLoginResponse(access_token=make_admin_token(email))
+    @app.post("/api/subscriptions/trial-request", status_code=201)
+    def request_trial(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        if account.trial_used:
+            raise HTTPException(status_code=409, detail="تم استخدام الفترة التجريبية لهذا الحساب بالفعل")
+        pending = db.scalar(select(TrialRequest).where(TrialRequest.account_id == account.id, TrialRequest.status == "pending"))
+        if pending:
+            raise HTTPException(status_code=409, detail="لديك طلب تجربة قيد المراجعة بالفعل")
+        row = TrialRequest(account_id=account.id)
+        db.add(row); db.commit(); db.refresh(row)
+        return {"request_id": row.id, "status": row.status, "trial_days": 5}
+
+    @app.get("/api/admin/trial-requests")
+    def admin_trial_requests(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        rows = db.scalars(select(TrialRequest).order_by(TrialRequest.created_at.desc())).all()
+        return [{"id": r.id, "full_name": r.account.full_name, "email": r.account.email or "", "status": r.status, "created_at": r.created_at} for r in rows]
+
+    @app.post("/api/admin/trial-requests/{request_id}/{action}")
+    def review_trial_request(request_id: int, action: str, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        if action not in {"approve", "reject"}:
+            raise HTTPException(status_code=400, detail="Invalid action")
+        row = db.get(TrialRequest, request_id)
+        if row is None: raise HTTPException(status_code=404, detail="Trial request not found")
+        if row.status != "pending": raise HTTPException(status_code=409, detail="Trial request already reviewed")
+        now = utc_now(); row.status = "approved" if action == "approve" else "rejected"; row.reviewed_at = now
+        if action == "approve":
+            if row.account.trial_used: raise HTTPException(status_code=409, detail="Trial already used")
+            row.account.active_plan = "plus"; row.account.expires_at = now + timedelta(days=5); row.account.trial_used = True
+        db.commit()
+        return {"status": row.status, "trial_days": 5 if action == "approve" else None}
+
+    @app.post("/api/admin/teachers/{account_id}/assign-plan")
+    def assign_teacher_plan(account_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        plan = payload.get("plan"); days = payload.get("days", 30)
+        if plan not in {"plus", "pro", "free"} or not isinstance(days, int) or not 1 <= days <= 3650:
+            raise HTTPException(status_code=422, detail="Invalid plan or duration")
+        account = db.get(SubscriptionAccount, account_id)
+        if account is None: raise HTTPException(status_code=404, detail="Teacher not found")
+        now = utc_now(); account.active_plan = plan; account.expires_at = None if plan == "free" else now + timedelta(days=days)
+        db.commit()
+        return {"status": "assigned", "plan": account.active_plan, "expires_at": account.expires_at}
+
     @app.get("/api/admin/overview")
     def admin_overview(
         authorization: str | None = Header(default=None),
