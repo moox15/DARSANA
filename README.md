@@ -29,7 +29,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. The frontend still uses its local Quiz Studio flow until the API integration step is completed.
+The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. Quiz Studio now includes a Publish action. Set `VITE_API_BASE_URL` in the frontend environment to the deployed API URL; the app creates a public `/quiz/{share_code}` student page and records submissions centrally. The teacher management token is shown once at publish time and stored in this browser's local storage for later management integration.
 
 ## Run locally
 ```bash
@@ -48,7 +48,7 @@ npm run preview
 
 ## Current scope and honest limitations
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, student accounts, and backend APIs are not implemented yet.
-- Quiz Studio saves quiz definitions and student attempts in the same local IndexedDB store under separate `quiz:` and `attempt:` records. Student-mode scoring runs in the browser; the results dashboard and CSV export include attempts made in this browser only. Public sharing links, remote submissions from other devices, and centralized results are not implemented.
+- Quiz Studio keeps local drafts and local attempts in IndexedDB. Publishing creates a server-side quiz and a public student page; student submissions are scored and stored by the API. The current teacher dashboard still displays local attempts only; centralized teacher results are available through the protected API and will be connected to the dashboard in a subsequent step.
 - Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile. Teachers can also trigger an immediate save with the Save now control or Ctrl/Cmd+S; leaving the board through its back control waits for a successful save.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
 - Teachers can export a portable JSON backup and restore it later. Imported backups are validated before replacing the current lesson.
@@ -62,8 +62,8 @@ npm run preview
 ## Roadmap
 1. Add lesson identity/organization and a teacher-facing local lesson library.
 2. Improve microphone recording controls and recording reliability.
-3. Add subject-specific teaching tools and student quiz workflows.
-4. Add FastAPI + PostgreSQL for accounts and lesson metadata (never recordings).
+3. Connect centralized teacher results to the Quiz Studio dashboard.
+4. Add teacher accounts and persistent cloud lesson metadata (never recordings).
 5. Add Free/Pro entitlements and payment integration.
 6. Add accessibility, cross-browser testing, and production deployment.
 
