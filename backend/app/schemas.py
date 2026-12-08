@@ -87,6 +87,8 @@ class SubscriptionStatus(BaseModel):
     plan: Literal["free", "plus", "pro"]
     status: str
     expires_at: datetime | None = None
+    pending_request_id: int | None = None
+    pending_plan: str | None = None
 
 
 class AdminPaymentRequest(BaseModel):
