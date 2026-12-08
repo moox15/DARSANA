@@ -39,3 +39,7 @@
 .lesson-rename:hover{background:#e1eee5}
 .english .library-search input,.english .library-sort{font-family:'DM Sans',sans-serif}
 @media(max-width:760px){.library-toolbar{align-items:flex-start;flex-direction:column}.library-controls{width:100%}.library-search{flex:1;min-width:150px}.library-sort{max-width:145px}}
+
+.board-actions .board-action:disabled{opacity:.5;cursor:not-allowed}
+.board-title .back-btn{flex:0 0 auto}
+@media(max-width:760px){.board-actions .board-action span{display:none}.board-actions .board-action{padding:9px}.board-actions{flex-wrap:wrap;justify-content:flex-end}}
