@@ -215,6 +215,8 @@ def test_referrals_count_only_admin_approved_accounts_and_reward_at_ten(monkeypa
     headers = {"Authorization": f"Bearer {owner['access_token']}"}
     before = client.get("/api/referrals/me", headers=headers).json()
     assert before["qualified_referrals"] == 0
+    assert before["pending_referrals"] == 10
+    assert before["total_referrals"] == 10
     assert before["rewards"] == []
 
     for account in referred:
