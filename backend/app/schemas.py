@@ -130,6 +130,9 @@ class AuthResponse(BaseModel):
     plan: Literal["free", "plus", "pro"]
     expires_at: datetime | None = None
     welcome_trial_expires_at: datetime | None = None
+    trial_request_status: str | None = None
+    trial_request_created_at: datetime | None = None
+    trial_request_expires_at: datetime | None = None
     referral_code: str | None = None
 
 
