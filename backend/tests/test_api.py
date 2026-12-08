@@ -189,3 +189,54 @@ def test_admin_account_login_and_signed_session(monkeypatch):
     token = login.json()["access_token"]
     assert client.get("/api/admin/payment-requests", headers={"Authorization": f"Bearer {token}"}).status_code == 200
     assert client.get("/api/admin/payment-requests", headers={"Authorization": "Bearer invalid"}).status_code == 401
+
+
+def test_referrals_count_only_admin_approved_accounts_and_reward_at_ten(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    client = build_client()
+    owner = client.post("/api/auth/register", json={
+        "full_name": "Referrer", "email": "referrer@example.com", "password": "StrongPass123",
+    }).json()
+    assert owner["referral_code"]
+
+    referred = []
+    for index in range(10):
+        result = client.post("/api/auth/register", json={
+            "full_name": f"Invited {index}", "email": f"invited-{index}@example.com",
+            "password": "StrongPass123", "referral_code": owner["referral_code"],
+        })
+        assert result.status_code == 201
+        referred.append(result.json())
+
+    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    before = client.get("/api/referrals/me", headers=headers).json()
+    assert before["qualified_referrals"] == 0
+    assert before["rewards"] == []
+
+    for account in referred:
+        approved = client.post(
+            f"/api/admin/welcome-trials/{account['id']}/approve",
+            headers={"X-Admin-Key": "test-admin-secret"},
+        )
+        assert approved.status_code == 200
+
+    after = client.get("/api/referrals/me", headers=headers).json()
+    assert after["qualified_referrals"] == 10
+    assert len(after["rewards"]) == 1
+    assert after["rewards"][0]["milestone"] == 10
+    assert after["rewards"][0]["days"] == 30
+
+    duplicate = client.post(
+        f"/api/admin/welcome-trials/{referred[-1]['id']}/approve",
+        headers={"X-Admin-Key": "test-admin-secret"},
+    )
+    assert duplicate.status_code == 409
+
+
+def test_invalid_referral_code_is_rejected():
+    client = build_client()
+    result = client.post("/api/auth/register", json={
+        "full_name": "Invited User", "email": "invalid-ref@example.com",
+        "password": "StrongPass123", "referral_code": "NOT-A-REAL-CODE",
+    })
+    assert result.status_code == 400
