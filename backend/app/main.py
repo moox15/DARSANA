@@ -382,11 +382,23 @@ def create_app() -> FastAPI:
     @app.get("/api/admin/support/stats")
     def admin_support_stats(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
         require_admin(x_admin_key, authorization)
+        conversations = db.scalars(select(SupportConversation)).all()
+        response_minutes = []
+        for conversation in conversations:
+            thread = sorted(conversation.messages, key=lambda message: message.id)
+            for index, message in enumerate(thread):
+                if message.sender == "teacher":
+                    reply = next((candidate for candidate in thread[index + 1:] if candidate.sender == "admin"), None)
+                    if reply:
+                        response_minutes.append(max(0, (as_utc(reply.created_at) - as_utc(message.created_at)).total_seconds() / 60))
+                        break
+        average_response = round(sum(response_minutes) / len(response_minutes), 1) if response_minutes else None
         return {"open": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "open")) or 0,
                 "waiting_teacher": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "waiting_teacher")) or 0,
                 "urgent": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.priority == "urgent", SupportConversation.status != "resolved")) or 0,
                 "unread": db.scalar(select(func.coalesce(func.sum(SupportConversation.admin_unread), 0))) or 0,
-                "resolved": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "resolved")) or 0}
+                "resolved": db.scalar(select(func.count(SupportConversation.id)).where(SupportConversation.status == "resolved")) or 0,
+                "average_response_minutes": average_response}
 
     @app.get("/api/admin/support/conversations/{conversation_id}/messages")
     def admin_support_messages(conversation_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
