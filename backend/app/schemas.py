@@ -133,6 +133,7 @@ class AuthResponse(BaseModel):
     trial_request_status: str | None = None
     trial_request_created_at: datetime | None = None
     trial_request_expires_at: datetime | None = None
+    trial_used: bool = False
     referral_code: str | None = None
 
 
