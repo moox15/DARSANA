@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -64,4 +65,36 @@ class TeacherQuizSummary(BaseModel):
     share_code: str
     attempts_count: int
     average_percentage: int
+    created_at: datetime
+
+
+class PaymentRequestCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    phone: str = Field(min_length=8, max_length=32)
+    plan: Literal["plus", "pro"]
+    transaction_reference: str = Field(min_length=3, max_length=120)
+
+
+class PaymentRequestCreated(BaseModel):
+    request_id: int
+    status: str
+    plan: str
+    amount_egp: int
+    access_token: str | None = None
+
+
+class SubscriptionStatus(BaseModel):
+    plan: Literal["free", "plus", "pro"]
+    status: str
+    expires_at: datetime | None = None
+
+
+class AdminPaymentRequest(BaseModel):
+    id: int
+    full_name: str
+    phone: str
+    plan: str
+    amount_egp: int
+    transaction_reference: str
+    status: str
     created_at: datetime
