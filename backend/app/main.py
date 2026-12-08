@@ -218,7 +218,7 @@ def create_app() -> FastAPI:
         if not account.referral_code:
             account.referral_code = secrets.token_hex(5).upper()
             db.commit()
-        count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == account.id)) or 0
+        count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == account.id, SubscriptionAccount.welcome_trial_review_status == "approved")) or 0
         rewards = db.scalars(select(ReferralReward).where(ReferralReward.referrer_id == account.id).order_by(ReferralReward.milestone)).all()
         base_url = os.getenv("FRONTEND_URL", "https://darsana-orpin.vercel.app").rstrip("/")
         return {"referral_code": account.referral_code, "referral_link": f"{base_url}/?ref={account.referral_code}",
@@ -520,6 +520,18 @@ def create_app() -> FastAPI:
         if action == "reject":
             account.active_plan = "free"
             account.expires_at = None
+        elif account.referred_by_id:
+            referrer = db.get(SubscriptionAccount, account.referred_by_id)
+            if referrer:
+                qualified = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == referrer.id, SubscriptionAccount.welcome_trial_review_status == "approved")) or 0
+                rewarded = db.scalar(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_id == referrer.id)) or 0
+                milestone = (rewarded + 1) * 10
+                if qualified >= milestone:
+                    now = utc_now()
+                    base = as_utc(referrer.expires_at) if referrer.expires_at and as_utc(referrer.expires_at) > now else now
+                    referrer.active_plan = "pro"
+                    referrer.expires_at = base + timedelta(days=30)
+                    db.add(ReferralReward(referrer_id=referrer.id, milestone=milestone, rewarded_days=30))
         db.commit()
         return {"status": account.welcome_trial_review_status, "plan": current_plan(account)}
 
