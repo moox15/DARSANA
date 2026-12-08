@@ -3,7 +3,7 @@ import hashlib
 import os
 import secrets
 import smtplib
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -14,7 +14,22 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import SubscriptionAccount
-from .main import token_hash, utc_now, as_utc, current_plan_for_auth
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def as_utc(value):
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def current_plan_for_auth(account):
+    if account.active_plan == "free" or not account.expires_at:
+        return "free"
+    return account.active_plan if as_utc(account.expires_at) > utc_now() else "free"
 from .schemas import (
     RegisterInput, LoginInput, GoogleLoginInput, AuthResponse,
     ForgotPasswordInput, ResetPasswordInput,
