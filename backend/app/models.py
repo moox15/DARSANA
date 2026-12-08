@@ -137,3 +137,37 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String(80), primary_key=True)
     value: Mapped[str] = mapped_column(String(4000), default="", nullable=False)
+
+
+class AdminNotification(Base):
+    __tablename__ = "admin_notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    body: Mapped[str] = mapped_column(String(2000), nullable=False)
+    audience: Mapped[str] = mapped_column(String(16), default="all", nullable=False)
+    notification_type: Mapped[str] = mapped_column(String(24), default="info", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
+class TeacherNotificationRead(Base):
+    __tablename__ = "teacher_notification_reads"
+    __table_args__ = (UniqueConstraint("notification_id", "account_id", name="uq_teacher_notification_read"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    notification_id: Mapped[int] = mapped_column(ForeignKey("admin_notifications.id", ondelete="CASCADE"), index=True, nullable=False)
+    account_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PublicPost(Base):
+    __tablename__ = "public_posts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    body: Mapped[str] = mapped_column(String(12000), nullable=False)
+    post_type: Mapped[str] = mapped_column(String(24), default="update", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    published: Mapped[bool] = mapped_column(default=False, nullable=False)
