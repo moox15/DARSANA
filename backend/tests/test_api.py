@@ -28,9 +28,23 @@ def build_client():
     return TestClient(app)
 
 
-def test_public_quiz_hides_answer_and_attempt_is_saved():
+def make_paid_token(client, monkeypatch, plan="plus"):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    payment = client.post("/api/subscriptions/requests", json={
+        "full_name": "Teacher One", "phone": "01000000000",
+        "plan": plan, "transaction_reference": "TX-" + plan.upper(),
+    }).json()
+    client.post(
+        f"/api/admin/payment-requests/{payment['request_id']}/approve",
+        headers={"X-Admin-Key": "test-admin-secret"},
+    )
+    return payment["access_token"]
+
+
+def test_public_quiz_hides_answer_and_attempt_is_saved(monkeypatch):
     client = build_client()
-    created = client.post("/api/quizzes", json={
+    subscription_token = make_paid_token(client, monkeypatch)
+    created = client.post("/api/quizzes", headers={"X-Subscription-Token": subscription_token}, json={
         "title": "Python Basics",
         "subject": "Programming",
         "questions": [{"prompt": "2 + 2?", "options": ["3", "4", "5", "6"], "answer": 1}],
@@ -56,13 +70,17 @@ def test_public_quiz_hides_answer_and_attempt_is_saved():
     assert results.json()[0]["student_name"] == "Student One"
 
 
-def test_results_require_owner_token():
+def test_results_require_owner_token(monkeypatch):
     client = build_client()
-    created = client.post("/api/quizzes", json={
+    subscription_token = make_paid_token(client, monkeypatch)
+    created = client.post("/api/quizzes", headers={"X-Subscription-Token": subscription_token}, json={
         "title": "Quiz",
         "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}],
     }).json()
-    response = client.get(f"/api/teacher/quizzes/{created['id']}/results")
+    response = client.get(
+        f"/api/teacher/quizzes/{created['id']}/results",
+        headers={"X-Subscription-Token": subscription_token},
+    )
     assert response.status_code == 401
 
 
@@ -108,3 +126,27 @@ def test_admin_endpoints_reject_wrong_key(monkeypatch):
     client = build_client()
     response = client.get("/api/admin/payment-requests", headers={"X-Admin-Key": "wrong"})
     assert response.status_code == 401
+
+def test_free_plan_cannot_publish_quiz():
+    client = build_client()
+    response = client.post("/api/quizzes", json={
+        "title": "Blocked Quiz",
+        "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}],
+    })
+    assert response.status_code == 401
+
+
+def test_expired_or_free_account_cannot_publish():
+    client = build_client()
+    created = client.post("/api/subscriptions/requests", json={
+        "full_name": "Free Teacher",
+        "phone": "01000000000",
+        "plan": "plus",
+        "transaction_reference": "TX-FREE",
+    }).json()
+    response = client.post(
+        "/api/quizzes",
+        headers={"X-Subscription-Token": created["access_token"]},
+        json={"title": "Blocked Quiz", "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}]},
+    )
+    assert response.status_code == 402
