@@ -153,20 +153,10 @@ def create_app() -> FastAPI:
         authorization: str | None = Header(default=None),
         db: Session = Depends(get_db),
     ):
+        account = require_account(authorization, db)
+        account.full_name = payload.full_name.strip()
+        account.phone = payload.phone.strip()
         access_token = None
-        if authorization:
-            account = require_account(authorization, db)
-            account.full_name = payload.full_name.strip()
-            account.phone = payload.phone.strip()
-        else:
-            access_token = secrets.token_urlsafe(40)
-            account = SubscriptionAccount(
-                access_token_hash=token_hash(access_token),
-                full_name=payload.full_name.strip(),
-                phone=payload.phone.strip(),
-            )
-            db.add(account)
-            db.flush()
 
         pending = db.scalar(select(PaymentRequest).where(
             PaymentRequest.account_id == account.id,
