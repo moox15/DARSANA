@@ -1,7 +1,7 @@
 import { apiRequest } from './sharedApi';
 
 export type Plan = 'free' | 'plus' | 'pro';
-export type SubscriptionInfo = { plan: Plan; status: string; expires_at: string | null };
+export type SubscriptionInfo = { plan: Plan; status: string; expires_at: string | null; pending_request_id: number | null; pending_plan: string | null };
 export type PaymentRequestInput = { full_name: string; phone: string; plan: 'plus' | 'pro'; transaction_reference: string };
 export type PaymentRequestResult = { request_id: number; status: string; plan: string; amount_egp: number; access_token: string | null };
 export type AdminPaymentRequest = { id: number; full_name: string; phone: string; plan: string; amount_egp: number; transaction_reference: string; status: string; created_at: string };
