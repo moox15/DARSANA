@@ -121,7 +121,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
   };
   const exportResults = () => {
     const rows = [[t('اسم الطالب','Student'), t('الاختبار','Quiz'), t('المادة','Subject'), t('الدرجة','Score'), t('النسبة %','Percentage'), t('تاريخ التسليم','Submitted')], ...attempts.map(a => [a.studentName, a.quizTitle, a.subject, `${a.score}/${a.total}`, String(Math.round(a.score / Math.max(a.total, 1) * 100)), new Date(a.submittedAt).toLocaleString(english ? 'en-US' : 'ar-EG')])];
-    const csv = '\\uFEFF' + rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\\n');
+    const csv = '\uFEFF' + rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = 'darsana-results.csv'; a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
