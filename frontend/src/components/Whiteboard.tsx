@@ -226,7 +226,7 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     updateItems(old => [...old, ...next]);
     setSelectedItemId(next[0]?.id ?? null);
     setTemplatePanel(false);
-    setTool('hand');hand');
+    setTool('hand');
   };
   const addSticker = (emoji: string) => {
     if (!requireAccount()) return;
