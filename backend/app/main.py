@@ -62,6 +62,8 @@ def create_app() -> FastAPI:
                 for name, kind in additions.items():
                     if name not in cols:
                         connection.execute(text(f"ALTER TABLE subscription_accounts ADD COLUMN {name} {kind}"))
+                connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_email ON subscription_accounts (email)"))
+                connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_google_sub ON subscription_accounts (google_sub)"))
         if "quizzes" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("quizzes")}
             if "account_id" not in cols:
