@@ -1,6 +1,7 @@
 import hashlib
 import os
 import secrets
+from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
@@ -9,15 +10,27 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, Quiz
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount
 from .schemas import (
-    AttemptCreate, AttemptRecord, AttemptResult, PublicQuestion, PublicQuiz,
-    QuizCreate, TeacherQuizCreated, TeacherQuizSummary,
+    AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
+    PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
+    QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
 )
+
+
+PLAN_PRICES = {"plus": 50, "pro": 100}
 
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
 def public_quiz(quiz: Quiz) -> PublicQuiz:
@@ -37,21 +50,17 @@ def create_app() -> FastAPI:
         Base.metadata.create_all(bind=engine)
         yield
 
-    app = FastAPI(title="DARSANA API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="DARSANA API", version="0.2.0", lifespan=lifespan)
     origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if item.strip()]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Admin-Key"],
     )
 
-    def require_quiz_owner(
-        quiz_id: int,
-        authorization: str | None,
-        db: Session,
-    ) -> Quiz:
+    def require_quiz_owner(quiz_id: int, authorization: str | None, db: Session) -> Quiz:
         if not authorization or not authorization.startswith("Bearer "):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Owner token required")
         quiz = db.get(Quiz, quiz_id)
@@ -62,9 +71,142 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=403, detail="Invalid owner token")
         return quiz
 
+    def require_account(authorization: str | None, db: Session) -> SubscriptionAccount:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(status_code=401, detail="Subscription access token required")
+        token = authorization.removeprefix("Bearer ").strip()
+        account = db.scalar(select(SubscriptionAccount).where(
+            SubscriptionAccount.access_token_hash == token_hash(token)
+        ))
+        if account is None:
+            raise HTTPException(status_code=401, detail="Invalid subscription access token")
+        return account
+
+    def require_admin(x_admin_key: str | None) -> None:
+        expected = os.getenv("DARSANA_ADMIN_KEY", "")
+        if not expected:
+            raise HTTPException(status_code=503, detail="Admin actions are not configured")
+        if not x_admin_key or not secrets.compare_digest(x_admin_key, expected):
+            raise HTTPException(status_code=401, detail="Invalid admin key")
+
+    def current_plan(account: SubscriptionAccount) -> str:
+        if account.active_plan == "free" or not account.expires_at:
+            return "free"
+        return account.active_plan if as_utc(account.expires_at) > utc_now() else "free"
+
     @app.get("/health")
     def health():
-        return {"status": "ok", "app": "DARSANA API", "version": "0.1.0"}
+        return {"status": "ok", "app": "DARSANA API", "version": "0.2.0"}
+
+    @app.post("/api/subscriptions/requests", response_model=PaymentRequestCreated, status_code=201)
+    def create_payment_request(
+        payload: PaymentRequestCreate,
+        authorization: str | None = Header(default=None),
+        db: Session = Depends(get_db),
+    ):
+        access_token = None
+        if authorization:
+            account = require_account(authorization, db)
+            account.full_name = payload.full_name.strip()
+            account.phone = payload.phone.strip()
+        else:
+            access_token = secrets.token_urlsafe(40)
+            account = SubscriptionAccount(
+                access_token_hash=token_hash(access_token),
+                full_name=payload.full_name.strip(),
+                phone=payload.phone.strip(),
+            )
+            db.add(account)
+            db.flush()
+
+        pending = db.scalar(select(PaymentRequest).where(
+            PaymentRequest.account_id == account.id,
+            PaymentRequest.status == "pending",
+        ))
+        if pending:
+            raise HTTPException(status_code=409, detail="You already have a pending payment request")
+
+        payment = PaymentRequest(
+            account_id=account.id,
+            plan=payload.plan,
+            amount_egp=PLAN_PRICES[payload.plan],
+            transaction_reference=payload.transaction_reference.strip(),
+        )
+        db.add(payment)
+        db.commit()
+        db.refresh(payment)
+        return PaymentRequestCreated(
+            request_id=payment.id,
+            status=payment.status,
+            plan=payment.plan,
+            amount_egp=payment.amount_egp,
+            access_token=access_token,
+        )
+
+    @app.get("/api/subscriptions/me", response_model=SubscriptionStatus)
+    def get_subscription(
+        authorization: str | None = Header(default=None),
+        db: Session = Depends(get_db),
+    ):
+        account = require_account(authorization, db)
+        plan = current_plan(account)
+        state = "active" if plan != "free" else "free"
+        return SubscriptionStatus(plan=plan, status=state, expires_at=account.expires_at if plan != "free" else None)
+
+    @app.get("/api/admin/payment-requests", response_model=list[AdminPaymentRequest])
+    def list_payment_requests(
+        x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        db: Session = Depends(get_db),
+    ):
+        require_admin(x_admin_key)
+        rows = db.scalars(select(PaymentRequest).order_by(PaymentRequest.created_at.desc())).all()
+        return [
+            AdminPaymentRequest(
+                id=row.id, full_name=row.account.full_name, phone=row.account.phone,
+                plan=row.plan, amount_egp=row.amount_egp,
+                transaction_reference=row.transaction_reference, status=row.status,
+                created_at=row.created_at,
+            ) for row in rows
+        ]
+
+    @app.post("/api/admin/payment-requests/{request_id}/approve")
+    def approve_payment_request(
+        request_id: int,
+        x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        db: Session = Depends(get_db),
+    ):
+        require_admin(x_admin_key)
+        payment = db.get(PaymentRequest, request_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment request not found")
+        if payment.status != "pending":
+            raise HTTPException(status_code=409, detail="Payment request was already reviewed")
+        account = payment.account
+        now = utc_now()
+        base = as_utc(account.expires_at) if account.expires_at and as_utc(account.expires_at) > now else now
+        account.active_plan = payment.plan
+        account.expires_at = base + timedelta(days=30)
+        payment.status = "approved"
+        payment.reviewed_at = now
+        db.commit()
+        return {"status": "approved", "plan": account.active_plan, "expires_at": account.expires_at}
+
+    @app.post("/api/admin/payment-requests/{request_id}/reject")
+    def reject_payment_request(
+        request_id: int,
+        x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        db: Session = Depends(get_db),
+    ):
+        require_admin(x_admin_key)
+        payment = db.get(PaymentRequest, request_id)
+        if payment is None:
+            raise HTTPException(status_code=404, detail="Payment request not found")
+        if payment.status != "pending":
+            raise HTTPException(status_code=409, detail="Payment request was already reviewed")
+        payment.status = "rejected"
+        payment.reviewed_at = utc_now()
+        db.commit()
+        return {"status": "rejected"}
 
     @app.post("/api/quizzes", response_model=TeacherQuizCreated, status_code=201)
     def create_quiz(payload: QuizCreate, db: Session = Depends(get_db)):
@@ -86,13 +228,9 @@ def create_app() -> FastAPI:
         db.commit()
         db.refresh(quiz)
         return TeacherQuizCreated(
-            id=quiz.id,
-            title=quiz.title,
-            subject=quiz.subject,
-            share_code=quiz.share_code,
-            share_url_path=f"/quiz/{quiz.share_code}",
-            manage_token=owner_token,
-            created_at=quiz.created_at,
+            id=quiz.id, title=quiz.title, subject=quiz.subject,
+            share_code=quiz.share_code, share_url_path=f"/quiz/{quiz.share_code}",
+            manage_token=owner_token, created_at=quiz.created_at,
         )
 
     @app.get("/api/public/quizzes/{share_code}", response_model=PublicQuiz)
@@ -116,19 +254,14 @@ def create_app() -> FastAPI:
             if selected is not None and 0 <= selected < len(question["options"]) and selected == question["answer"]:
                 score += 1
         attempt = Attempt(
-            quiz_id=quiz.id,
-            student_name=payload.student_name.strip(),
-            answers={str(k): v for k, v in payload.answers.items()},
-            score=score,
-            total=total,
+            quiz_id=quiz.id, student_name=payload.student_name.strip(),
+            answers={str(k): v for k, v in payload.answers.items()}, score=score, total=total,
         )
         db.add(attempt)
         db.commit()
         db.refresh(attempt)
         return AttemptResult(
-            score=score,
-            total=total,
-            percentage=round(score / total * 100),
+            score=score, total=total, percentage=round(score / total * 100),
             submitted_at=attempt.submitted_at,
         )
 
