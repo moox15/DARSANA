@@ -7,7 +7,7 @@ import SubscriptionPage from './components/SubscriptionPage';
 import AdminSubscriptionsPage from './components/AdminSubscriptionsPage';
 import AuthPage from './components/AuthPage';
 import SupportCenter from './components/SupportCenter';
-import { getSubscription, getTeacherAccount, getTeacherSupportUnread, type Plan } from './subscriptionApi';
+import { getSubscription, getTeacherAccount, getTeacherSupportUnread, getInstallAnnouncement, type Plan } from './subscriptionApi';
 
 type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions' | 'support' | 'settings';
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -88,6 +88,9 @@ export default function App() {
   const [showWelcomeTrialModal, setShowWelcomeTrialModal] = useState(false);
   const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
   const [supportUnread, setSupportUnread] = useState(0);
+  const [publicInstallAnnouncement, setPublicInstallAnnouncement] = useState<{enabled:boolean;message:string}>({enabled:false,message:''});
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
+  useEffect(() => { getInstallAnnouncement().then(setPublicInstallAnnouncement).catch(() => {}); }, []);
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
@@ -202,7 +205,7 @@ export default function App() {
     { label: t('مركز المساعدة', 'Help center') + (supportUnread ? ' · ' + supportUnread : ''), icon: CircleHelp, action: () => subscriptionToken ? setView('support') : setShowAuth(true), active: view === 'support' },
   ], [english, view, supportUnread]);
 
-  if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
+  if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
   if (window.location.pathname === '/reset-password') return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
   if (!subscriptionToken) {
@@ -228,6 +231,7 @@ export default function App() {
     </aside>
     {mobileMenu && <button className="scrim" aria-label="close menu" onClick={() => setMobileMenu(false)}/>}
     <main className="main">
+      {publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{margin:'14px 20px 0',padding:'12px 16px',borderRadius:12,background:'#173b35',color:'#fff',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><span>{publicInstallAnnouncement.message}</span><div style={{display:'flex',gap:8}}><button className="outline-btn" onClick={() => void installApp()}>{t('تثبيت التطبيق','Install app')}</button><button className="outline-btn" onClick={() => setAnnouncementDismissed(true)} aria-label="إغلاق">×</button></div></div>}
       {welcomeTrialExpiresAt && new Date(welcomeTrialExpiresAt).getTime() > Date.now() && <div style={{margin:'14px 20px 0',padding:'12px 16px',borderRadius:12,background:'#eef6ff',border:'1px solid #c8def8',color:'#173b67'}}><b>{t('🎉 مبروك! حسابك اتفعل عليه DARSANA PRO مجانًا لمدة 7 أيام.','🎉 Congratulations! DARSANA PRO is active for 7 days for free.')}</b><span> {t('ينتهي في ','Expires on ')}{new Date(welcomeTrialExpiresAt).toLocaleDateString(english?'en-US':'ar-EG')}.</span></div>}
       <header className="topbar"><div className="topbar-start"><button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu/></button><span className="breadcrumb">{t('مساحة العمل', 'Workspace')} <ChevronLeft size={14}/> <b>{view === 'settings' ? t('الإعدادات', 'Settings') : view === 'home' ? t('الرئيسية', 'Overview') : view === 'library' ? t('دروسي', 'My Lessons') : view === 'quiz' ? t('منشئ الاختبارات', 'Quiz Studio') : t('السبورة الذكية', 'Smart Board')}</b></span></div><div className="top-actions"><button className="language-btn" onClick={() => setEnglish(!english)}><Languages size={17}/>{english ? 'العربية' : 'English'}</button><button className="upgrade-btn" onClick={() => void installApp()}><Sparkles size={16}/>{t('تثبيت التطبيق','Install app')}</button><button className="upgrade-btn" onClick={() => setView('subscriptions')}><Sparkles size={16}/>{t('الباقات والاشتراك', 'Plans & subscription')}</button><div className="top-avatar">م</div></div></header>
       {view === 'settings' ? <section className="page-content"><div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>{t('تخصيص تجربتك','PERSONALIZE YOUR EXPERIENCE')}</div><h1>{t('الإعدادات','Settings')}</h1><p>{t('تحكم في لغة المنصة وطريقة استخدامها على جهازك.','Manage your language and how you use DARSANA on this device.')}</p></div></div><div className="empty-state" style={{textAlign:'right',alignItems:'stretch',maxWidth:720,margin:'20px 0'}}><b>{t('لغة المنصة','Interface language')}</b><p>{t('اختار اللغة المناسبة ليك.','Choose your preferred language.')}</p><button className="outline-btn" onClick={() => setEnglish(!english)}><Languages size={16}/>{english ? 'العربية' : 'English'}</button><hr style={{width:'100%',border:0,borderTop:'1px solid #e7eaf0',margin:'12px 0'}}/><b>{t('تثبيت تطبيق درسنا','Install DARSANA')}</b><p>{t('ثبّت درسنا على الموبايل وافتحه من الشاشة الرئيسية كتطبيق مستقل.','Install DARSANA on your phone and launch it from your home screen.')}</p><button className="primary-btn" onClick={() => void installApp()}><Sparkles size={16}/>{t('تثبيت التطبيق / طريقة التثبيت','Install app / How to install')}</button>{installMessage && <p role="status">{installMessage}</p>}</div></section> : view === 'support' ? <SupportCenter mode="teacher" token={subscriptionToken}/> : view === 'home' ? <section className="page-content">
