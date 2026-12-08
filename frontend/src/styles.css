@@ -142,3 +142,36 @@
 .public-quiz-footer{text-align:center;color:#98a2b3;font-size:12px;margin-top:30px}
 .public-quiz-panel .spin{animation:public-spin 1s linear infinite}
 @keyframes public-spin{to{transform:rotate(360deg)}}
+
+
+/* Subscription plans and manual payment review */
+.subscription-current,.subscription-form,.subscription-plan{background:#fff;border:1px solid #e7ede8;border-radius:15px;padding:20px;margin-bottom:16px}
+.subscription-current{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.subscription-current span,.subscription-current small{display:block;color:#87938b;font-size:10px}
+.subscription-current strong{display:block;font-size:23px;color:#1b493e;margin:3px 0}
+.subscription-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.subscription-plan{cursor:pointer;margin:0;transition:.2s}
+.subscription-plan.selected{border-color:#5c9477;box-shadow:0 0 0 2px #5c94771a}
+.subscription-plan.pro.selected{border-color:#9672bf;box-shadow:0 0 0 2px #9672bf1a}
+.subscription-plan .plan-name{display:flex;align-items:center;gap:6px;color:#46715c;font-size:11px;font-weight:800}
+.subscription-plan.pro .plan-name{color:#7956a6}
+.subscription-plan strong{display:block;font-size:30px;color:#24372e;margin:8px 0}
+.subscription-plan strong small{font-size:11px;color:#89958d;font-weight:500}
+.subscription-plan p,.subscription-form>p{font-size:11px;line-height:1.8;color:#7f8d84}
+.subscription-form h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 5px;color:#263a30}
+.cash-number{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-radius:10px;background:#edf5ef;margin:15px 0}
+.cash-number span{font-size:10px;color:#6c7d72}.cash-number strong{font:800 18px 'DM Sans';color:#1b493e;direction:ltr}
+.subscription-warning,.subscription-error{color:#a44b35!important;background:#fff3ed;padding:10px;border-radius:8px}
+.subscription-success{display:flex;align-items:flex-start;gap:7px;color:#28734e!important;background:#edf8f0;padding:11px;border-radius:8px}
+.subscription-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
+.subscription-fields label,.subscription-form>label{display:flex;flex-direction:column;gap:6px;font-size:10px;font-weight:700;color:#4c5d52}
+.subscription-fields .wide{grid-column:1/-1}
+.subscription-fields input,.subscription-form input{width:100%;border:1px solid #dfe7e1;border-radius:9px;padding:11px;font:12px 'Cairo';outline:none}
+.subscription-fields input:focus,.subscription-form input:focus{border-color:#63947a;box-shadow:0 0 0 3px #63947a18}
+.subscription-note{display:flex;align-items:center;gap:6px;color:#8b978f;font-size:9px;margin-top:13px}
+.subscription-international{display:flex;align-items:center;gap:8px;color:#78877e;font-size:10px;padding:12px}
+.admin-payment-list{margin-top:18px;display:grid;gap:10px}
+.admin-payment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #e8eee9;border-radius:11px;padding:13px}
+.admin-payment-row span,.admin-payment-row small{display:block;color:#7f8d84;font-size:10px;margin-top:4px}
+.admin-payment-actions{display:flex;gap:7px;flex-wrap:wrap}
+@media(max-width:650px){.subscription-plans{grid-template-columns:1fr}.subscription-fields{grid-template-columns:1fr}.subscription-fields .wide{grid-column:auto}.subscription-current,.admin-payment-row{align-items:flex-start;flex-direction:column}.cash-number{align-items:flex-start;flex-direction:column}}
