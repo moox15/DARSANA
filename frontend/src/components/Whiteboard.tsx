@@ -7,7 +7,7 @@ import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
-type DrawItem = { id: string; tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; fontSize?: number; fontFamily?: string; fontStyle?: string; align?: 'left' | 'center' | 'right'; shape?: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval'; emoji?: boolean; rotation?: number; scaleX?: number; scaleY?: number };
+type DrawItem = { id: number; tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; fontSize?: number; fontFamily?: string; fontStyle?: string; align?: 'left' | 'center' | 'right'; shape?: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval'; emoji?: boolean; rotation?: number; scaleX?: number; scaleY?: number };
 type BoardPage = { id: number; items: DrawItem[]; background?: string };
 
 type StoredLesson = { id: string; pages: BoardPage[]; activePageIndex: number; updatedAt: number };
