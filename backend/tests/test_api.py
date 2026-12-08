@@ -28,21 +28,11 @@ def build_client():
     return TestClient(app)
 
 
-def make_paid_token(client, monkeypatch, plan="plus"):
-    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+def make_paid_token(client, monkeypatch, plan="pro"):
     account = client.post("/api/auth/register", json={
         "full_name": "Teacher One", "email": f"teacher-{plan}@example.com", "password": "StrongPass123",
     }).json()
-    payment = client.post("/api/subscriptions/requests", headers={
-        "Authorization": f"Bearer {account['access_token']}",
-    }, json={
-        "full_name": "Teacher One", "phone": "01000000000",
-        "plan": plan, "transaction_reference": "TX-" + plan.upper(),
-    }).json()
-    client.post(
-        f"/api/admin/payment-requests/{payment['request_id']}/approve",
-        headers={"X-Admin-Key": "test-admin-secret"},
-    )
+    assert account["plan"] == "pro"
     return account["access_token"]
 
 
@@ -105,6 +95,7 @@ def test_manual_subscription_request_requires_admin_approval(monkeypatch):
     created = client.post("/api/subscriptions/requests", headers={
         "Authorization": f"Bearer {account['access_token']}",
     }, json={
+        "email": "teacher-payment@example.com",
         "full_name": "Teacher One",
         "phone": "01000000000",
         "plan": "plus",
@@ -114,7 +105,7 @@ def test_manual_subscription_request_requires_admin_approval(monkeypatch):
     request_data = created.json()
     assert request_data["amount_egp"] == 50
     token = account["access_token"]
-    assert client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {token}"}).json()["plan"] == "free"
+    assert client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {token}"}).json()["plan"] == "pro"
 
     pending = client.get("/api/admin/payment-requests", headers={"X-Admin-Key": "test-admin-secret"})
     assert pending.status_code == 200
@@ -146,25 +137,19 @@ def test_free_plan_cannot_publish_quiz():
     assert response.status_code == 401
 
 
-def test_expired_or_free_account_cannot_publish():
+def test_new_registration_gets_pro_trial_and_can_publish():
     client = build_client()
     account = client.post("/api/auth/register", json={
-        "full_name": "Free Teacher", "email": "free-teacher@example.com", "password": "StrongPass123",
+        "full_name": "New Teacher", "email": "new-teacher@example.com", "password": "StrongPass123",
     }).json()
-    created = client.post("/api/subscriptions/requests", headers={
-        "Authorization": f"Bearer {account['access_token']}",
-    }, json={
-        "full_name": "Free Teacher",
-        "phone": "01000000000",
-        "plan": "plus",
-        "transaction_reference": "TX-FREE",
-    }).json()
+    assert account["plan"] == "pro"
+    assert account["welcome_trial_expires_at"] is not None
     response = client.post(
         "/api/quizzes",
         headers={"X-Subscription-Token": account["access_token"]},
-        json={"title": "Blocked Quiz", "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}]},
+        json={"title": "Trial Quiz", "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}]},
     )
-    assert response.status_code == 402
+    assert response.status_code == 201
 
 
 def test_teacher_registration_and_password_login():
