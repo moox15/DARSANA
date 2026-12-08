@@ -32,7 +32,8 @@ npm run preview
 
 ## Current scope and honest limitations
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, and backend APIs are not implemented yet.
-- Multi-page lesson state currently lives in browser memory for the active session. Persistent local saving/restore is a separate next milestone.
+- Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile.
+- Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
 - PDF pages are rendered locally. Annotations are overlaid and the imported source PDF is not modified.
 - PDF export creates a flattened, shareable PDF containing all lesson pages, their rendered backgrounds, and annotations.
 - Recording uses browser MediaRecorder and WebM where supported. Browser support and maximum recording duration vary by device.
@@ -40,7 +41,7 @@ npm run preview
 - The browser may ask for microphone permission. The app never uploads recorded media.
 
 ## Roadmap
-1. Add IndexedDB persistence so lessons survive refreshes and can be reopened.
+1. Add lesson identity/organization and a teacher-facing local lesson library.
 2. Improve microphone recording controls and recording reliability.
 3. Add subject-specific teaching tools and quiz studio.
 4. Add FastAPI + PostgreSQL for accounts and lesson metadata (never recordings).
