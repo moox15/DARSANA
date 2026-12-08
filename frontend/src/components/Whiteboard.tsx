@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save, StickyNote, Shapes, LayoutTemplate, Type } from 'lucide-react';
+import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save, Shapes, Type } from 'lucide-react';
 import { Stage, Layer, Line, Text as KonvaText, Rect, Circle, Star, Arrow, Transformer, Group, Ellipse, RegularPolygon } from 'react-konva';
 import type Konva from 'konva';
 import type { Plan } from '../subscriptionApi';
@@ -83,9 +83,7 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const [history, setHistory] = useState<DrawItem[][]>([]);
   const [redo, setRedo] = useState<DrawItem[][]>([]);
   const [drawing, setDrawing] = useState(false);
-  const [stickerPanel, setStickerPanel] = useState(false);
   const [shapePanel, setShapePanel] = useState(false);
-  const [templatePanel, setTemplatePanel] = useState(false);
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -217,12 +215,6 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     setSelectedItemId(id);
     setTool('hand');
   };
-  const addStickyNote = () => {
-    if (!requireAccount()) return;
-    snapshot();
-    updateItems(old => [...old, { id: Date.now(), tool: 'sticky', text: t('اكتب ملاحظتك هنا', 'Write your note'), x: stageWidth / 2 - 85, y: stageHeight / 2 - 55, color: '#fff2a8', width: 1 }]);
-    setTool('hand');
-  };
   const addTextItem = () => {
     if (!requireAccount()) return;
     setSelectedItemId(null);
@@ -242,35 +234,6 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     }
     setTool('hand');
     setTextDialogOpen(false);
-  };
-  const addTemplate = (kind: 'brainwriting' | 'retrospective' | 'icebreaker') => {
-    if (!requireAccount()) return;
-    snapshot();
-    const palette = ['#fff2a8','#f9c7b8','#d8c8ff','#bde3ff','#c8efcf','#ffd9a8'];
-    const labels = kind === 'brainwriting'
-      ? ['الفكرة 1','الفكرة 2','الفكرة 3','الفكرة 4','الفكرة 5','الفكرة 6']
-      : kind === 'retrospective'
-      ? ['ما الذي سار جيدًا؟','ما الذي لم ينجح؟','ما الذي سنحسّنه؟','أفكار جديدة']
-      : ['تعرّف علينا','شيء أحبه','هدفي اليوم','سؤال للفريق'];
-    const cols = kind === 'brainwriting' ? 3 : 2;
-    const next = labels.map((label, index) => ({
-      id: Date.now() + index, tool: 'sticky', text: label,
-      x: 90 + (index % cols) * 190, y: 90 + Math.floor(index / cols) * 145,
-      color: palette[index % palette.length], width: 1
-    } as DrawItem));
-    updateItems(old => [...old, ...next]);
-    setSelectedItemId(next[0]?.id ?? null);
-    setTemplatePanel(false);
-    setTool('hand');
-  };
-  const addSticker = (emoji: string) => {
-    if (!requireAccount()) return;
-    snapshot();
-    const id = Date.now();
-    updateItems(old => [...old, { id, tool: 'sticker', emoji: true, text: emoji, x: stageWidth / 2 - 20, y: stageHeight / 2 - 20, color, width: 42 }]);
-    setSelectedItemId(id);
-    setTool('hand');
-    setStickerPanel(false);
   };
   const goToPage = (index: number) => { if (index < 0 || index >= pages.length || index === activePageIndex) return; setDrawing(false); setActivePageIndex(index); setHistory([]); setRedo([]); };
   const addPage = () => { const nextId = Math.max(0, ...pages.map(p => p.id)) + 1; setPages(old => [...old, { id: nextId, items: [] }]); setActivePageIndex(pages.length); setHistory([]); setRedo([]); };
@@ -447,17 +410,13 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
     {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
     {textDialogOpen && <div className="board-text-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setTextDialogOpen(false); }}><div className="board-text-modal" role="dialog" aria-modal="true" aria-label={t('إضافة نص','Add text')}><div className="board-text-modal-head"><div><b>{t('إضافة نص إلى السبورة','Add text to board')}</b><span>{t('اكتب النص ثم أضفه ويمكنك تحريكه وتنسيقه على السبورة.','Enter text, then add it and move it around the board.')}</span></div><button type="button" onClick={() => setTextDialogOpen(false)} aria-label={t('إغلاق','Close')}><X size={18}/></button></div><div className="board-text-format-row"><label>{t('الخط','Font')}<select value={textFontFamily} onChange={e => setTextFontFamily(e.target.value)}><option value="Cairo">Cairo</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Georgia">Georgia</option><option value="DM Sans">DM Sans</option></select></label><label>{t('الحجم','Size')}<input type="number" min="10" max="96" value={textFontSize} onChange={e => setTextFontSize(Math.max(10,Math.min(96,Number(e.target.value)||10)))}/></label><button type="button" className={textBold ? 'active' : ''} onClick={() => setTextBold(v => !v)}><b>B</b></button><button type="button" className={textItalic ? 'active' : ''} onClick={() => setTextItalic(v => !v)}><i>I</i></button><label>{t('المحاذاة','Align')}<select value={textAlign} onChange={e => setTextAlign(e.target.value as 'left'|'center'|'right')}><option value="right">{t('يمين','Right')}</option><option value="center">{t('وسط','Center')}</option><option value="left">{t('يسار','Left')}</option></select></label></div><label className="board-text-color-label">{t('لون النص','Text color')}<input type="color" value={color} onChange={e => setColor(e.target.value)}/></label><textarea autoFocus rows={5} value={textDraft} onChange={e => setTextDraft(e.target.value)} placeholder={t('اكتب النص هنا...','Type your text here...')} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') confirmTextItem(); }}/><div className="board-text-modal-actions"><button type="button" className="board-text-cancel" onClick={() => setTextDialogOpen(false)}>{t('إلغاء','Cancel')}</button><button type="button" className="board-text-confirm" onClick={confirmTextItem} disabled={!textDraft.trim()}>{t('إضافة إلى السبورة','Add to board')}</button></div></div></div>}
-    <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => { setSelectedItemId(null); setBrushSize(3); setTool('pen'); }}><Pen/></button>{!guestMode && <button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => { setSelectedItemId(null); setBrushSize(18); setTool('highlighter'); }}><Highlighter/></button>}<button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => { setSelectedItemId(null); setBrushSize(24); setTool('eraser'); }}><Eraser/></button>{!guestMode && <button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => { setSelectedItemId(null); setTool('hand'); }}><Hand/></button>}</div>{!guestMode && <><div className="toolbar-divider"/><div className="tool-group board-shape-tools"><button title={t('الأشكال','Shapes')} className={shapePanel ? 'selected' : ''} onClick={() => { setShapePanel(v => !v); setStickerPanel(false); }}><Shapes/></button><button title={t('ملاحظة لاصقة','Sticky note')} onClick={addStickyNote}><StickyNote/></button><button title={t('إضافة نص','Add text')} onClick={addTextItem}><Type/></button><button title={t('القوالب','Templates')} className={templatePanel ? 'selected' : ''} onClick={() => { setTemplatePanel(v => !v); setShapePanel(false); }}><LayoutTemplate/></button><button title={t('ملصقات وإيموجي','Stickers & emoji')} onClick={() => setStickerPanel(v => !v)}>😀</button></div><div className="toolbar-divider"/><div className="board-size-control" title={t('حجم الأداة','Tool size')}><label htmlFor="board-brush-size">{t('الحجم','Size')} <b>{brushSize}px</b></label><input id="board-brush-size" type="range" min="1" max={tool === 'eraser' ? 60 : tool === 'highlighter' ? 48 : 24} step="1" value={brushSize} onChange={e => setBrushSize(Number(e.target.value))}/></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => { setColor(c); if (selectedItemId !== null) { snapshot(); updateItems(old => old.map(item => item.id === selectedItemId ? { ...item, color: c } : item)); } }} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => { if (requirePlus()) fileRef.current?.click(); }}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></>}</div>
-    {(shapePanel || templatePanel || stickerPanel) && <div className="board-popover-panels">
+    <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => { setSelectedItemId(null); setBrushSize(3); setTool('pen'); }}><Pen/></button>{!guestMode && <button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => { setSelectedItemId(null); setBrushSize(18); setTool('highlighter'); }}><Highlighter/></button>}<button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => { setSelectedItemId(null); setBrushSize(24); setTool('eraser'); }}><Eraser/></button>{!guestMode && <button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => { setSelectedItemId(null); setTool('hand'); }}><Hand/></button>}</div>{!guestMode && <><div className="toolbar-divider"/><div className="tool-group board-shape-tools"><button title={t('الأشكال','Shapes')} className={shapePanel ? 'selected' : ''} onClick={() => setShapePanel(v => !v)}><Shapes/></button><button title={t('إضافة نص','Add text')} onClick={addTextItem}><Type/></button></div><div className="toolbar-divider"/><div className="board-size-control" title={t('حجم الأداة','Tool size')}><label htmlFor="board-brush-size">{t('الحجم','Size')} <b>{brushSize}px</b></label><input id="board-brush-size" type="range" min="1" max={tool === 'eraser' ? 60 : tool === 'highlighter' ? 48 : 24} step="1" value={brushSize} onChange={e => setBrushSize(Number(e.target.value))}/></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => { setColor(c); if (selectedItemId !== null) { snapshot(); updateItems(old => old.map(item => item.id === selectedItemId ? { ...item, color: c } : item)); } }} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => { if (requirePlus()) fileRef.current?.click(); }}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></>}</div>
+    {shapePanel && <div className="board-popover-panels">
       {shapePanel && <div className="board-tool-panel"><b>{t('الأشكال','Shapes')}</b><div className="board-shape-grid">
         {(['rect','circle','oval','triangle','diamond','star','arrow'] as const).map(shape => <button key={shape} onClick={() => { addBoardShape(shape as any); setShapePanel(false); }}>{shape === 'rect' ? '▭' : shape === 'circle' ? '◯' : shape === 'oval' ? '⬭' : shape === 'triangle' ? '△' : shape === 'diamond' ? '◇' : shape === 'star' ? '☆' : '➜'}<small>{t(({rect:'مستطيل',circle:'دائرة',oval:'بيضاوي',triangle:'مثلث',diamond:'معين',star:'نجمة',arrow:'سهم'} as Record<string,string>)[shape], shape)}</small></button>)}
       </div></div>}
-      {templatePanel && <div className="board-tool-panel"><b>{t('قوالب جاهزة','Templates')}</b><div className="board-template-list">
-        <button onClick={() => addTemplate('brainwriting')}>{t('تجميع الأفكار','Brainwriting')}</button>
-        <button onClick={() => addTemplate('retrospective')}>{t('مراجعة سريعة','Quick retrospective')}</button>
-        <button onClick={() => addTemplate('icebreaker')}>{t('كسر الجليد','Ice breaker')}</button>
-      </div></div>}
-      {stickerPanel && <div className="board-tool-panel board-sticker-picker">{['😀','😂','😍','🤔','👏','👍','❤️','⭐','🔥','🎯','💡','📌','🚀','🌈','🎉','❗'].map(emoji => <button key={emoji} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div>}
+
+
     </div>}
     <div className="canvas-wrap"><div className="canvas-topline"><span>{t('صفحة','Page')} {activePageIndex + 1} / {pages.length}</span><span>{activePage.background ? t('صفحة من ملف PDF', 'Imported PDF page') : t('مساحة الشرح', 'Teaching canvas')}</span></div><div className="canvas-stage" style={{ width: stageWidth, height: stageHeight }}>
       {activePage.background && <img src={activePage.background} alt={`PDF page ${activePageIndex + 1}`} className="pdf-underlay"/>}
