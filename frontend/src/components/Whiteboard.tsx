@@ -414,10 +414,7 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     {shapePanel && <div className="board-popover-panels">
       <div className="board-tool-panel"><b>{t('الأشكال','Shapes')}</b><div className="board-shape-grid">
         {(['rect','circle','oval','triangle','diamond','star','arrow'] as const).map(shape => <button key={shape} onClick={() => { addBoardShape(shape as any); setShapePanel(false); }}>{shape === 'rect' ? '▭' : shape === 'circle' ? '◯' : shape === 'oval' ? '⬭' : shape === 'triangle' ? '△' : shape === 'diamond' ? '◇' : shape === 'star' ? '☆' : '➜'}<small>{t(({rect:'مستطيل',circle:'دائرة',oval:'بيضاوي',triangle:'مثلث',diamond:'معين',star:'نجمة',arrow:'سهم'} as Record<string,string>)[shape], shape)}</small></button>)}
-      </div></div>}
-
-
-    </div>}
+      </div></div></div>}
     <div className="canvas-wrap"><div className="canvas-topline"><span>{t('صفحة','Page')} {activePageIndex + 1} / {pages.length}</span><span>{activePage.background ? t('صفحة من ملف PDF', 'Imported PDF page') : t('مساحة الشرح', 'Teaching canvas')}</span></div><div className="canvas-stage" style={{ width: stageWidth, height: stageHeight }}>
       {activePage.background && <img src={activePage.background} alt={`PDF page ${activePageIndex + 1}`} className="pdf-underlay"/>}
       <Stage width={stageWidth} height={stageHeight} ref={stageRef} onMouseDown={startDraw} onMousemove={moveDraw} onMouseup={stopDraw} onTouchStart={startDraw} onTouchMove={moveDraw} onTouchEnd={stopDraw} style={{ position: 'absolute', inset: 0, touchAction: 'none', cursor: tool === 'pen' || tool === 'highlighter' ? 'crosshair' : tool === 'eraser' ? 'cell' : 'default' }}>
