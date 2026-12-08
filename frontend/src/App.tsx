@@ -70,6 +70,19 @@ export default function App() {
     setLessonName(id.replace(/^lesson:/, ''));
     setView('board');
   };
+  const startNewLesson = () => {
+    const base = lessonName.trim() || t('درس جديد', 'New lesson');
+    const existing = new Set(localLessons.map(item => item.id));
+    let uniqueName = base;
+    let suffix = 2;
+    while (existing.has('lesson:' + uniqueName)) {
+      uniqueName = base + ' (' + suffix + ')';
+      suffix += 1;
+    }
+    setLessonName(uniqueName);
+    setShowNew(false);
+    setView('board');
+  };
   const removeLesson = async (id: string) => {
     const name = id.replace(/^lesson:/, '');
     if (!window.confirm(t(`تحذف درس "${name}" من هذا الجهاز؟`, `Delete "${name}" from this device?`))) return;
@@ -85,7 +98,7 @@ export default function App() {
     { label: t('الرئيسية', 'Overview'), icon: Home, action: () => setView('home'), active: view === 'home' },
     { label: t('السبورة الذكية', 'Smart Board'), icon: LayoutDashboard, action: () => setView('board'), active: view === 'board' },
     { label: t('دروسي', 'My Lessons'), icon: BookOpen, action: () => setView('library'), active: view === 'library' },
-    { label: t('مكتبتي', 'My Library'), icon: FolderOpen, action: () => setView('library'), active: view === 'library' },
+    { label: t('مكتبتي', 'My Library'), icon: FolderOpen, action: () => setView('library'), active: false },
   ], [english, view]);
 
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
@@ -120,6 +133,6 @@ export default function App() {
         <div className="local-privacy-note">{t('ملاحظة: حذف بيانات المتصفح قد يؤدي إلى فقدان الدروس. استخدم النسخة الاحتياطية للاحتفاظ بنسخة خارج المتصفح.', 'Note: Clearing browser data may remove lessons. Use lesson backups to keep a copy outside the browser.')}</div>
       </section> : <Whiteboard title={lessonName} onBack={() => setView('home')} english={english}/>}
     </main>
-    {showNew && <div className="modal-backdrop" onClick={() => setShowNew(false)}><div className="modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowNew(false)}><X size={18}/></button><div className="modal-icon"><BookOpen/></div><h2>{t('هنبدأ درس جديد؟', 'Start a new lesson?')}</h2><p>{t('اكتب اسم الدرس عشان تقدر تلاقيه بسهولة بعدين.', 'Give your lesson a name so you can find it later.')}</p><label>{t('اسم الدرس', 'Lesson name')}</label><input autoFocus value={lessonName} onChange={e => setLessonName(e.target.value)} placeholder={t('مثال: مقدمة في الجبر', 'e.g. Introduction to algebra')}/><button className="primary-btn full" onClick={() => { setShowNew(false); setView('board'); }}>{t('ابدأ الشرح', 'Start teaching')} <ChevronLeft size={16}/></button></div></div>}
+    {showNew && <div className="modal-backdrop" onClick={() => setShowNew(false)}><div className="modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setShowNew(false)}><X size={18}/></button><div className="modal-icon"><BookOpen/></div><h2>{t('هنبدأ درس جديد؟', 'Start a new lesson?')}</h2><p>{t('اكتب اسم الدرس عشان تقدر تلاقيه بسهولة بعدين.', 'Give your lesson a name so you can find it later.')}</p><label>{t('اسم الدرس', 'Lesson name')}</label><input autoFocus value={lessonName} onChange={e => setLessonName(e.target.value)} placeholder={t('مثال: مقدمة في الجبر', 'e.g. Introduction to algebra')}/><button className="primary-btn full" onClick={startNewLesson}>{t('ابدأ الشرح', 'Start teaching')} <ChevronLeft size={16}/></button></div></div>}
   </div>;
 }
