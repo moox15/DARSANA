@@ -520,6 +520,168 @@ def create_app() -> FastAPI:
         db.commit()
         return {"enabled": enabled_value, "message": message_text}
 
+
+    @app.get("/api/teacher/notifications")
+    def teacher_notifications(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        rows = db.scalars(select(AdminNotification).where(
+            AdminNotification.active.is_(True), AdminNotification.audience == "all"
+        ).order_by(AdminNotification.created_at.desc()).limit(100)).all()
+        read_ids = set(db.scalars(select(TeacherNotificationRead.notification_id).where(
+            TeacherNotificationRead.account_id == account.id
+        )).all())
+        return {"items": [{"id": row.id, "title": row.title, "body": row.body,
+                           "type": row.notification_type, "created_at": row.created_at,
+                           "read": row.id in read_ids} for row in rows],
+                "unread_count": sum(1 for row in rows if row.id not in read_ids)}
+
+    @app.post("/api/teacher/notifications/{notification_id}/read")
+    def teacher_mark_notification_read(notification_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        notification = db.get(AdminNotification, notification_id)
+        if notification is None or not notification.active or notification.audience != "all":
+            raise HTTPException(status_code=404, detail="Notification not found")
+        existing = db.scalar(select(TeacherNotificationRead).where(
+            TeacherNotificationRead.notification_id == notification_id,
+            TeacherNotificationRead.account_id == account.id
+        ))
+        if existing is None:
+            db.add(TeacherNotificationRead(notification_id=notification_id, account_id=account.id))
+            db.commit()
+        return {"read": True}
+
+    @app.get("/api/admin/notifications")
+    def admin_notifications(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        rows = db.scalars(select(AdminNotification).order_by(AdminNotification.created_at.desc()).limit(100)).all()
+        return [{"id": row.id, "title": row.title, "body": row.body, "audience": row.audience,
+                 "type": row.notification_type, "active": row.active, "created_at": row.created_at}
+                for row in rows]
+
+    @app.post("/api/admin/notifications")
+    def admin_create_notification(payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        title = str(payload.get("title", "")).strip()
+        body = str(payload.get("body", "")).strip()
+        audience = str(payload.get("audience", "all"))
+        kind = str(payload.get("type", "info"))
+        if not title or len(title) > 180 or not body or len(body) > 2000:
+            raise HTTPException(status_code=422, detail="العنوان والنص مطلوبان وبحد أقصى 180 و2000 حرف")
+        if audience != "all" or kind not in {"info", "success", "warning", "offer"}:
+            raise HTTPException(status_code=422, detail="قيمة نوع الإشعار غير صالحة")
+        row = AdminNotification(title=title, body=body, audience=audience, notification_type=kind)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        return {"id": row.id, "title": row.title, "body": row.body, "audience": row.audience,
+                "type": row.notification_type, "active": row.active, "created_at": row.created_at}
+
+    @app.delete("/api/admin/notifications/{notification_id}")
+    def admin_delete_notification(notification_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(AdminNotification, notification_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Notification not found")
+        row.active = False
+        db.commit()
+        return {"deleted": True}
+
+    @app.get("/api/public/posts")
+    def public_posts(db: Session = Depends(get_db)):
+        rows = db.scalars(select(PublicPost).where(PublicPost.published.is_(True)).order_by(PublicPost.created_at.desc()).limit(100)).all()
+        return [{"id": row.id, "title": row.title, "body": row.body, "type": row.post_type,
+                 "created_at": row.created_at, "updated_at": row.updated_at} for row in rows]
+
+    @app.get("/api/admin/posts")
+    def admin_posts(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        rows = db.scalars(select(PublicPost).order_by(PublicPost.created_at.desc()).limit(200)).all()
+        return [{"id": row.id, "title": row.title, "body": row.body, "type": row.post_type,
+                 "published": row.published, "created_at": row.created_at, "updated_at": row.updated_at} for row in rows]
+
+    @app.post("/api/admin/posts")
+    def admin_create_post(payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        title = str(payload.get("title", "")).strip()
+        body = str(payload.get("body", "")).strip()
+        kind = str(payload.get("type", "update"))
+        if not title or len(title) > 180 or not body or len(body) > 12000:
+            raise HTTPException(status_code=422, detail="العنوان والنص مطلوبان وبحد أقصى 180 و12000 حرف")
+        if kind not in {"update", "guide", "resource", "offer"}:
+            raise HTTPException(status_code=422, detail="نوع المنشور غير صالح")
+        row = PublicPost(title=title, body=body, post_type=kind, published=bool(payload.get("published", False)))
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        return {"id": row.id, "title": row.title, "body": row.body, "type": row.post_type,
+                "published": row.published, "created_at": row.created_at, "updated_at": row.updated_at}
+
+    @app.put("/api/admin/posts/{post_id}")
+    def admin_update_post(post_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(PublicPost, post_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Post not found")
+        title = str(payload.get("title", row.title)).strip()
+        body = str(payload.get("body", row.body)).strip()
+        kind = str(payload.get("type", row.post_type))
+        if not title or len(title) > 180 or not body or len(body) > 12000 or kind not in {"update", "guide", "resource", "offer"}:
+            raise HTTPException(status_code=422, detail="بيانات المنشور غير صالحة")
+        row.title = title
+        row.body = body
+        row.post_type = kind
+        if "published" in payload:
+            row.published = bool(payload["published"])
+        row.updated_at = utc_now()
+        db.commit()
+        return {"id": row.id, "title": row.title, "body": row.body, "type": row.post_type,
+                "published": row.published, "created_at": row.created_at, "updated_at": row.updated_at}
+
+    @app.delete("/api/admin/posts/{post_id}")
+    def admin_delete_post(post_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(PublicPost, post_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Post not found")
+        db.delete(row)
+        db.commit()
+        return {"deleted": True}
+
+    @app.post("/api/admin/weekly-trial/activate")
+    def admin_activate_weekly_trial(payload: dict = {}, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        title_text = str(payload.get("title", "أسبوع Pro مجاني ليك 🎉")).strip()[:180]
+        body_text = str(payload.get("body", "الأدمن فعّل لك أسبوعًا مجانيًا لتجربة مميزات DARSANA Pro.")).strip()[:1000]
+        expiry = utc_now() + timedelta(days=7)
+        values = {"weekly_trial_active": "true", "weekly_trial_expires_at": expiry.isoformat(),
+                  "weekly_trial_title": title_text, "weekly_trial_body": body_text}
+        for key, value in values.items():
+            setting = db.get(AppSetting, key)
+            if setting is None:
+                db.add(AppSetting(key=key, value=value))
+            else:
+                setting.value = value
+        db.commit()
+        return {"affected": db.scalar(select(func.count(SubscriptionAccount.id))) or 0, "expires_at": expiry}
+
+    @app.get("/api/public/weekly-trial")
+    def public_weekly_trial(db: Session = Depends(get_db)):
+        active = db.get(AppSetting, "weekly_trial_active")
+        expires = db.get(AppSetting, "weekly_trial_expires_at")
+        title = db.get(AppSetting, "weekly_trial_title")
+        body = db.get(AppSetting, "weekly_trial_body")
+        if not active or active.value != "true" or not expires or not expires.value:
+            return None
+        try:
+            expiry = datetime.fromisoformat(expires.value)
+        except ValueError:
+            return None
+        if as_utc(expiry) <= utc_now():
+            return None
+        return {"id": 1, "title": title.value if title else "أسبوع مجاني",
+                "body": body.value if body else "جرّب مميزات DARSANA Pro مجانًا لمدة أسبوع.",
+                "expires_at": expiry, "active": True}
+
     @app.get("/api/admin/overview")
     def admin_overview(
         authorization: str | None = Header(default=None),
