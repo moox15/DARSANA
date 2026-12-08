@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting
 from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
@@ -486,6 +486,39 @@ def create_app() -> FastAPI:
         row = db.get(SupportConversation, conversation_id)
         if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
         return {"note": row.admin_note}
+
+    @app.get("/api/public/install-announcement")
+    def public_install_announcement(db: Session = Depends(get_db)):
+        enabled = db.get(AppSetting, "install_announcement_enabled")
+        message = db.get(AppSetting, "install_announcement_message")
+        return {"enabled": bool(enabled and enabled.value == "true"), "message": message.value if message else ""}
+
+    @app.get("/api/admin/install-announcement")
+    def admin_get_install_announcement(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        enabled = db.get(AppSetting, "install_announcement_enabled")
+        message = db.get(AppSetting, "install_announcement_message")
+        return {"enabled": bool(enabled and enabled.value == "true"), "message": message.value if message else ""}
+
+    @app.put("/api/admin/install-announcement")
+    def admin_set_install_announcement(payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        message_text = str(payload.get("message", "")).strip()
+        enabled_value = bool(payload.get("enabled", False))
+        if len(message_text) > 1000:
+            raise HTTPException(status_code=422, detail="Announcement message is too long")
+        enabled = db.get(AppSetting, "install_announcement_enabled")
+        message = db.get(AppSetting, "install_announcement_message")
+        if enabled is None:
+            enabled = AppSetting(key="install_announcement_enabled", value="false")
+            db.add(enabled)
+        if message is None:
+            message = AppSetting(key="install_announcement_message", value="")
+            db.add(message)
+        enabled.value = "true" if enabled_value else "false"
+        message.value = message_text
+        db.commit()
+        return {"enabled": enabled_value, "message": message_text}
 
     @app.get("/api/admin/overview")
     def admin_overview(
