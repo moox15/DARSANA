@@ -96,3 +96,24 @@
 .quiz-pencil{font-size:20px;line-height:1}
 .english .quiz-meta-grid input,.english .quiz-question-editor textarea,.english .quiz-option input:not([type=radio]){font-family:'DM Sans',sans-serif}
 @media(max-width:760px){.quiz-heading-actions{width:100%;justify-content:space-between}.quiz-meta-grid,.quiz-options-grid,.quiz-preview-question>div{grid-template-columns:1fr}.quiz-editor,.quiz-preview{padding:14px}.quiz-card{align-items:flex-start;flex-wrap:wrap}.quiz-card-copy{min-width:calc(100% - 60px)}.quiz-card-actions{width:100%;justify-content:flex-end}.quiz-editor-footer{align-items:flex-start;flex-direction:column}.quiz-stats{grid-template-columns:1fr 1fr}}
+
+
+/* Student quiz attempts and local results */
+.student-name-field{display:flex;flex-direction:column;gap:7px;margin:16px 0 4px;font-size:10px;font-weight:700;color:#596a60}
+.student-name-field input{width:100%;max-width:420px;border:1px solid #dfe7e1;border-radius:8px;padding:10px;font:11px 'Cairo';outline:none;color:#35453b;background:#fff}
+.student-name-field input:focus{border-color:#63947a;box-shadow:0 0 0 3px #63947a18}
+.quiz-attempt-error{color:#ad4148;font-size:10px;margin:9px 0}
+.quiz-results-panel{background:#fff;border:1px solid #e6ece7;border-radius:15px;padding:20px;margin-top:14px}
+.quiz-results-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quiz-results-head h2{font-size:17px;margin:4px 0;color:#304037}
+.quiz-results-list{display:grid;gap:9px;margin-top:15px}
+.quiz-result-row{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #e8eee9;border-radius:10px}
+.quiz-result-avatar{width:36px;height:36px;display:grid;place-items:center;flex:0 0 auto;border-radius:50%;background:#edf4ef;color:#326b52;font:700 14px 'DM Sans'}
+.quiz-result-student{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.quiz-result-student b{font-size:11px;color:#304037}
+.quiz-result-student span,.quiz-result-student small{font-size:9px;color:#87948b;overflow-wrap:anywhere}
+.quiz-result-grade{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:#2d674c}
+.quiz-result-grade b{font:700 14px 'DM Sans'}
+.quiz-result-grade span{font:600 9px 'DM Sans'}
+.english .student-name-field input{font-family:'DM Sans',sans-serif}
+@media(max-width:600px){.quiz-results-panel{padding:14px}.quiz-results-head{align-items:flex-start;flex-direction:column}.quiz-results-head .outline-btn{align-self:flex-end}.quiz-result-row{gap:8px;padding:10px}.quiz-result-student span{max-width:180px}}
