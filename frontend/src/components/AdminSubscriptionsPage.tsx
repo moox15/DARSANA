@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Activity, BookOpen, Check, CreditCard, GraduationCap, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, X } from 'lucide-react';
 import {
   getAdminPaymentRequests, reviewPaymentRequest, loginAdmin,
-  getAdminOverview, getAdminTeachers,
-  type AdminPaymentRequest, type AdminOverview, type AdminTeacher,
+  getAdminOverview, getAdminTeachers, getAdminTrialRequests, reviewTrialRequest, assignTeacherPlan,
+  type AdminPaymentRequest, type AdminOverview, type AdminTeacher, type AdminTrialRequest,
 } from '../subscriptionApi';
 
-type Tab = 'overview' | 'teachers' | 'payments';
+type Tab = 'overview' | 'teachers' | 'payments' | 'trials';
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7e9ee', borderRadius: 16, padding: 18 };
 const button: React.CSSProperties = { border: '1px solid #dce1e8', background: '#fff', borderRadius: 10, padding: '9px 13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7, color: '#243044', fontWeight: 600 };
 const muted: React.CSSProperties = { color: '#687386', fontSize: 13 };
@@ -20,6 +20,7 @@ export default function AdminSubscriptionsPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [teachers, setTeachers] = useState<AdminTeacher[]>([]);
   const [rows, setRows] = useState<AdminPaymentRequest[]>([]);
+  const [trials, setTrials] = useState<AdminTrialRequest[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -27,10 +28,10 @@ export default function AdminSubscriptionsPage() {
   const loadDashboard = async (token = adminToken) => {
     setLoading(true); setError('');
     try {
-      const [stats, teacherRows, paymentRows] = await Promise.all([
-        getAdminOverview(token), getAdminTeachers(token), getAdminPaymentRequests(token),
+      const [stats, teacherRows, paymentRows, trialRows] = await Promise.all([
+        getAdminOverview(token), getAdminTeachers(token), getAdminPaymentRequests(token), getAdminTrialRequests(token),
       ]);
-      setOverview(stats); setTeachers(teacherRows); setRows(paymentRows); setLoaded(true);
+      setOverview(stats); setTeachers(teacherRows); setRows(paymentRows); setTrials(trialRows); setLoaded(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر تحميل بيانات لوحة التحكم');
       if (String(e).includes('401')) { sessionStorage.removeItem('darsana-admin-session'); setAdminToken(''); }
@@ -57,9 +58,29 @@ export default function AdminSubscriptionsPage() {
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر مراجعة الطلب'); setLoading(false); }
   };
 
+
+  const reviewTrial = async (id: number, action: 'approve' | 'reject') => {
+    if (!window.confirm(action === 'approve' ? 'تفعيل تجربة مجانية لمدة 5 أيام لهذا المدرس؟' : 'رفض طلب التجربة؟')) return;
+    setLoading(true); setError('');
+    try { await reviewTrialRequest(id, adminToken, action); await loadDashboard(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر مراجعة طلب التجربة'); setLoading(false); }
+  };
+
+  const assignPlan = async (teacher: AdminTeacher) => {
+    const plan = window.prompt('اكتب الباقة: plus أو pro أو free', teacher.plan === 'free' ? 'plus' : teacher.plan);
+    if (!plan || !['plus', 'pro', 'free'].includes(plan)) return;
+    const daysText = plan === 'free' ? '0' : window.prompt('مدة الاشتراك بالأيام (مثلاً 30)', '30');
+    const days = Number(daysText);
+    if (plan !== 'free' && (!Number.isInteger(days) || days < 1 || days > 3650)) return;
+    if (!window.confirm('تأكيد تعيين الباقة لهذا المدرس؟')) return;
+    setLoading(true); setError('');
+    try { await assignTeacherPlan(teacher.id, adminToken, plan as 'free' | 'plus' | 'pro', plan === 'free' ? 30 : days); await loadDashboard(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'تعذر تعيين الباقة'); setLoading(false); }
+  };
+
   const signOut = () => {
     sessionStorage.removeItem('darsana-admin-session');
-    setAdminToken(''); setOverview(null); setTeachers([]); setRows([]); setLoaded(false);
+    setAdminToken(''); setOverview(null); setTeachers([]); setRows([]); setTrials([]); setLoaded(false);
   };
 
   if (!adminToken) return <section className="page-content subscription-page" dir="rtl">
@@ -93,7 +114,7 @@ export default function AdminSubscriptionsPage() {
       <div style={{ display: 'flex', gap: 8 }}><button style={button} onClick={() => void loadDashboard()} disabled={loading}><RefreshCw size={15}/> تحديث</button><button style={button} onClick={signOut}><LogOut size={15}/> خروج</button></div>
     </div>
     <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}</button>)}
+      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }, { id: 'trials', label: 'طلبات التجربة', icon: ShieldCheck }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}</button>)}
     </nav>
     {error && <div style={{ ...panel, color: '#b42318', marginBottom: 14 }}>{error}</div>}
     {loading && <p style={muted}>جاري تحديث البيانات...</p>}
@@ -101,7 +122,8 @@ export default function AdminSubscriptionsPage() {
       {stats.map(item => <div key={item.label} style={panel}><div style={{ display: 'flex', justifyContent: 'space-between', color: '#687386' }}><span style={{ fontSize: 13 }}>{item.label}</span><item.icon size={19}/></div><strong style={{ display: 'block', fontSize: 27, marginTop: 14, color: '#172b4d' }}>{item.value}</strong></div>)}
       <div style={{ ...panel, gridColumn: '1 / -1' }}><b>آخر طلبات الاشتراك</b><div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}><thead><tr><th style={{ padding: 9 }}>المدرس</th><th>الباقة</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>{rows.slice(0,5).map(row => <tr key={row.id}><td style={{ padding: 9, borderTop: '1px solid #edf0f4' }}>{row.full_name}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.plan.toUpperCase()}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.amount_egp} ج.م</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.status}</td></tr>)}</tbody></table>{rows.length === 0 && <p style={muted}>لا توجد طلبات حتى الآن.</p>}</div></div>
     </div>}
-    {tab === 'teachers' && <div style={{ ...panel, overflowX: 'auto' }}><h2 style={{ marginTop: 0 }}>حسابات المدرسين ({teachers.length})</h2><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', minWidth: 650 }}><thead><tr><th style={{ padding: 10 }}>الاسم</th><th>البريد</th><th>الهاتف</th><th>الباقة</th><th>انتهاء الاشتراك</th><th>تاريخ التسجيل</th></tr></thead><tbody>{teachers.map(t => <tr key={t.id}><td style={{ padding: 10, borderTop: '1px solid #edf0f4' }}>{t.full_name}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.email || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.phone || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.plan.toUpperCase()}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{date(t.expires_at)}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{date(t.created_at)}</td></tr>)}</tbody></table>{teachers.length === 0 && <p style={muted}>لا توجد حسابات مدرسين حتى الآن.</p>}</div>}
+    {tab === 'teachers' && <div style={{ ...panel, overflowX: 'auto' }}><h2 style={{ marginTop: 0 }}>حسابات المدرسين ({teachers.length})</h2><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', minWidth: 650 }}><thead><tr><th style={{ padding: 10 }}>الاسم</th><th>البريد</th><th>الهاتف</th><th>الباقة</th><th>انتهاء الاشتراك</th><th>تاريخ التسجيل</th><th>إجراء</th></tr></thead><tbody>{teachers.map(t => <tr key={t.id}><td style={{ padding: 10, borderTop: '1px solid #edf0f4' }}>{t.full_name}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.email || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.phone || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{t.plan.toUpperCase()}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{date(t.expires_at)}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{date(t.created_at)}</td><td style={{ borderTop: '1px solid #edf0f4' }}><button style={button} onClick={() => void assignPlan(t)} disabled={loading}>تعيين باقة</button></td></tr>)}</tbody></table>{teachers.length === 0 && <p style={muted}>لا توجد حسابات مدرسين حتى الآن.</p>}</div>}
+    {tab === 'trials' && <div style={{ display: 'grid', gap: 12 }}>{trials.map(row => <article key={row.id} style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}><div><b>#{row.id} · {row.full_name}</b><p style={muted}>{row.email || '—'} · {date(row.created_at)} · الحالة: {row.status}</p><small style={muted}>تجربة Plus مجانية لمدة 5 أيام</small></div>{row.status === 'pending' && <div style={{ display: 'flex', gap: 8 }}><button style={{ ...button, color: '#087443' }} onClick={() => void reviewTrial(row.id, 'approve')} disabled={loading}><Check size={15}/> موافقة وتفعيل</button><button style={{ ...button, color: '#b42318' }} onClick={() => void reviewTrial(row.id, 'reject')} disabled={loading}><X size={15}/> رفض</button></div>}</article>)}{trials.length === 0 && <div style={panel}>لا توجد طلبات تجربة.</div>}</div>}
     {tab === 'payments' && <div style={{ display: 'grid', gap: 12 }}>{rows.map(row => <article key={row.id} style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
       <div><b>#{row.id} · {row.full_name}</b><p style={{ margin: '6px 0', ...muted }}>{row.phone} · {row.plan.toUpperCase()} · {row.amount_egp} جنيه</p><div style={muted}>مرجع العملية: {row.transaction_reference}</div><div style={muted}>{date(row.created_at)} · الحالة: {row.status}</div></div>
       {row.status === 'pending' && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button style={{ ...button, color: '#087443' }} onClick={() => void review(row.id, 'approve')} disabled={loading}><Check size={15}/> تفعيل</button><button style={{ ...button, color: '#b42318' }} onClick={() => void review(row.id, 'reject')} disabled={loading}><X size={15}/> رفض</button></div>}
