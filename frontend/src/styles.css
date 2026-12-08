@@ -29,3 +29,13 @@
 .local-privacy-note{margin-top:18px;padding:12px 14px;border-radius:10px;background:#f1f5f1;color:#718077;font-size:9px;line-height:1.8}
 @media(max-width:900px){.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.lesson-grid{grid-template-columns:1fr}.library-page{padding:24px 16px}.library-page .welcome-row{align-items:flex-start;flex-direction:column}.library-toolbar{gap:10px}}
+
+.library-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.library-search{display:flex;align-items:center;gap:7px;min-width:210px;border:1px solid #dfe8e1;border-radius:8px;background:#fff;padding:7px 10px;color:#829087}
+.library-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#34463b;font:10px 'Cairo'}
+.library-sort{border:1px solid #dfe8e1;border-radius:8px;background:#fff;color:#5f7065;padding:8px 10px;font:10px 'Cairo';outline:none}
+.lesson-card-tools{display:flex;align-items:center;gap:6px}
+.lesson-rename{width:30px;height:30px;border:0;border-radius:8px;background:#eef4f0;color:#4b725c;display:grid;place-items:center;cursor:pointer}
+.lesson-rename:hover{background:#e1eee5}
+.english .library-search input,.english .library-sort{font-family:'DM Sans',sans-serif}
+@media(max-width:760px){.library-toolbar{align-items:flex-start;flex-direction:column}.library-controls{width:100%}.library-search{flex:1;min-width:150px}.library-sort{max-width:145px}}
