@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, ChevronLeft, CircleHelp, Clock3, FilePlus2, FolderOpen, GraduationCap, Home, Languages, LayoutDashboard, Menu, Plus, Settings, Sparkles, WandSparkles, X, Trash2, CalendarDays, FileText, RefreshCw, Search, Pencil } from 'lucide-react';
 import Whiteboard from './components/Whiteboard';
 import QuizStudio from './components/QuizStudio';
+import PublicQuizPage from './components/PublicQuizPage';
 
 type View = 'home' | 'board' | 'library' | 'quiz';
 type LocalLesson = { id: string; pages: { items?: unknown[]; background?: string }[]; activePageIndex: number; updatedAt: number };
@@ -74,6 +75,8 @@ async function deleteLocalLesson(id: string): Promise<void> {
 
 export default function App() {
   const [view, setView] = useState<View>('home');
+  const [publicQuizCode, setPublicQuizCode] = useState(() => window.location.pathname.match(/^\\/quiz\\/([A-Za-z0-9_-]+)\\/?$/)?.[1] || '');
+  useEffect(() => { const syncPath = () => setPublicQuizCode(window.location.pathname.match(/^\\/quiz\\/([A-Za-z0-9_-]+)\\/?$/)?.[1] || ''); window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
   const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState(false);
@@ -152,6 +155,7 @@ export default function App() {
     { label: t('مكتبتي', 'My Library'), icon: FolderOpen, action: () => setView('library'), active: false },
   ], [english, view]);
 
+  if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('مساحة عمل المدرس', 'Teacher workspace')}</small></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={18}/></button></div>
