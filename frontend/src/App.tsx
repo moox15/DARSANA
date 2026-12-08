@@ -78,7 +78,8 @@ async function deleteLocalLesson(id: string): Promise<void> {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>('board');
+  const [showAuth, setShowAuth] = useState(false);
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
   const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
@@ -173,7 +174,14 @@ export default function App() {
 
   if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
-  if (window.location.pathname === '/reset-password' || !subscriptionToken) return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
+  if (window.location.pathname === '/reset-password') return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
+  if (!subscriptionToken) {
+    if (showAuth) return <AuthPage onAuthenticated={(value) => { saveSubscriptionToken(value); setShowAuth(false); setView('board'); }} english={english}/>;
+    return <div className={english ? 'app english guest-app' : 'app guest-app'} dir={english ? 'ltr' : 'rtl'}>
+      <header className="guest-topbar"><div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('سبورة ذكية مجانية','Free smart whiteboard')}</small></div></div><button className="primary-btn" onClick={() => setShowAuth(true)}>{t('تسجيل الدخول للمميزات الإضافية','Sign in for more features')}</button></header>
+      <main className="guest-board"><Whiteboard title={t('سبورة جديدة','New whiteboard')} onBack={() => {}} english={english} plan="free" guestMode onLogin={() => setShowAuth(true)}/></main>
+    </div>;
+  }
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('مساحة عمل المدرس', 'Teacher workspace')}</small></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={18}/></button></div>
