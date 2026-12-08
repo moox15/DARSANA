@@ -69,3 +69,36 @@ export async function reviewTrialRequest(id: number, token: string, action: 'app
 export async function assignTeacherPlan(id: number, token: string, plan: Plan, days: number) {
   return apiRequest<{ status: string }>('/api/admin/teachers/' + id + '/assign-plan', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ plan, days }) });
 }
+
+
+export type SupportConversation = {
+  id: number; subject: string; status: string; updated_at: string; last_message: string;
+  teacher_name?: string; teacher_email?: string;
+};
+export type SupportMessage = { id: number; sender: 'teacher' | 'admin'; body: string; created_at: string };
+const teacherHeaders = (token: string) => ({ Authorization: 'Bearer ' + token });
+const adminHeaders = (token: string) => ({ Authorization: 'Bearer ' + token });
+export async function getSupportConversations(token: string): Promise<SupportConversation[]> {
+  return apiRequest('/api/support/conversations', { headers: teacherHeaders(token) });
+}
+export async function createSupportConversation(payload: { subject: string; message: string }, token: string): Promise<{ id: number }> {
+  return apiRequest('/api/support/conversations', { method: 'POST', headers: teacherHeaders(token), body: JSON.stringify(payload) });
+}
+export async function getSupportMessages(id: number, token: string): Promise<SupportMessage[]> {
+  return apiRequest('/api/support/conversations/' + id + '/messages', { headers: teacherHeaders(token) });
+}
+export async function sendSupportMessage(id: number, body: string, token: string) {
+  return apiRequest('/api/support/conversations/' + id + '/messages', { method: 'POST', headers: teacherHeaders(token), body: JSON.stringify({ body }) });
+}
+export async function getAdminSupportConversations(token: string): Promise<SupportConversation[]> {
+  return apiRequest('/api/admin/support/conversations', { headers: adminHeaders(token) });
+}
+export async function getAdminSupportMessages(id: number, token: string): Promise<SupportMessage[]> {
+  return apiRequest('/api/admin/support/conversations/' + id + '/messages', { headers: adminHeaders(token) });
+}
+export async function sendAdminSupportMessage(id: number, body: string, token: string) {
+  return apiRequest('/api/admin/support/conversations/' + id + '/messages', { method: 'POST', headers: adminHeaders(token), body: JSON.stringify({ body }) });
+}
+export async function setAdminSupportStatus(id: number, status: 'open' | 'waiting_teacher' | 'resolved', token: string) {
+  return apiRequest('/api/admin/support/conversations/' + id + '/status', { method: 'POST', headers: adminHeaders(token), body: JSON.stringify({ status }) });
+}
