@@ -517,6 +517,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=409, detail="Welcome trial already reviewed")
         account.welcome_trial_review_status = "approved" if action == "approve" else "rejected"
         account.welcome_trial_reviewed_at = utc_now()
+        db.flush()
         if action == "reject":
             account.active_plan = "free"
             account.expires_at = None
