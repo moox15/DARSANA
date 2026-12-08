@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage
 from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
@@ -264,6 +264,84 @@ def create_app() -> FastAPI:
         now = utc_now(); account.active_plan = plan; account.expires_at = None if plan == "free" else now + timedelta(days=days)
         db.commit()
         return {"status": "assigned", "plan": account.active_plan, "expires_at": account.expires_at}
+
+
+    # Teacher support inbox: authenticated teachers and the admin exchange persistent messages.
+    @app.post("/api/support/conversations", status_code=201)
+    def create_support_conversation(payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        subject = str(payload.get("subject", "")).strip()[:180]
+        body = str(payload.get("message", "")).strip()
+        if len(subject) < 3 or not body or len(body) > 4000:
+            raise HTTPException(status_code=422, detail="اكتب عنوانًا ورسالة واضحة (حتى 4000 حرف)")
+        row = SupportConversation(account_id=account.id, subject=subject)
+        db.add(row); db.flush()
+        db.add(SupportMessage(conversation_id=row.id, sender="teacher", body=body))
+        db.commit(); db.refresh(row)
+        return {"id": row.id, "subject": row.subject, "status": row.status, "created_at": row.created_at}
+
+    @app.get("/api/support/conversations")
+    def teacher_support_conversations(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        rows = db.scalars(select(SupportConversation).where(SupportConversation.account_id == account.id).order_by(SupportConversation.updated_at.desc())).all()
+        return [{"id": r.id, "subject": r.subject, "status": r.status, "updated_at": r.updated_at,
+                 "last_message": r.messages[-1].body if r.messages else ""} for r in rows]
+
+    @app.get("/api/support/conversations/{conversation_id}/messages")
+    def teacher_support_messages(conversation_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None or row.account_id != account.id: raise HTTPException(status_code=404, detail="Conversation not found")
+        return [{"id": m.id, "sender": m.sender, "body": m.body, "created_at": m.created_at} for m in sorted(row.messages, key=lambda x: x.created_at)]
+
+    @app.post("/api/support/conversations/{conversation_id}/messages", status_code=201)
+    def teacher_send_support_message(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None or row.account_id != account.id: raise HTTPException(status_code=404, detail="Conversation not found")
+        body = str(payload.get("body", "")).strip()
+        if not body or len(body) > 4000: raise HTTPException(status_code=422, detail="الرسالة مطلوبة وبحد أقصى 4000 حرف")
+        row.status = "open"; row.updated_at = utc_now()
+        msg = SupportMessage(conversation_id=row.id, sender="teacher", body=body)
+        db.add(msg); db.commit(); db.refresh(msg)
+        return {"id": msg.id, "sender": msg.sender, "body": msg.body, "created_at": msg.created_at}
+
+    @app.get("/api/admin/support/conversations")
+    def admin_support_conversations(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        rows = db.scalars(select(SupportConversation).order_by(SupportConversation.updated_at.desc())).all()
+        return [{"id": r.id, "subject": r.subject, "status": r.status, "updated_at": r.updated_at,
+                 "teacher_name": r.account.full_name, "teacher_email": r.account.email or "",
+                 "last_message": r.messages[-1].body if r.messages else ""} for r in rows]
+
+    @app.get("/api/admin/support/conversations/{conversation_id}/messages")
+    def admin_support_messages(conversation_id: int, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        return [{"id": m.id, "sender": m.sender, "body": m.body, "created_at": m.created_at} for m in sorted(row.messages, key=lambda x: x.created_at)]
+
+    @app.post("/api/admin/support/conversations/{conversation_id}/messages", status_code=201)
+    def admin_send_support_message(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        body = str(payload.get("body", "")).strip()
+        if not body or len(body) > 4000: raise HTTPException(status_code=422, detail="Message is required (max 4000 characters)")
+        row.status = "waiting_teacher"; row.updated_at = utc_now()
+        msg = SupportMessage(conversation_id=row.id, sender="admin", body=body)
+        db.add(msg); db.commit(); db.refresh(msg)
+        return {"id": msg.id, "sender": msg.sender, "body": msg.body, "created_at": msg.created_at}
+
+    @app.post("/api/admin/support/conversations/{conversation_id}/status")
+    def admin_set_support_status(conversation_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        row = db.get(SupportConversation, conversation_id)
+        if row is None: raise HTTPException(status_code=404, detail="Conversation not found")
+        next_status = payload.get("status")
+        if next_status not in {"open", "waiting_teacher", "resolved"}: raise HTTPException(status_code=422, detail="Invalid status")
+        row.status = next_status; row.updated_at = utc_now(); db.commit()
+        return {"status": row.status}
 
     @app.get("/api/admin/overview")
     def admin_overview(
