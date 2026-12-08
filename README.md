@@ -29,7 +29,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. Quiz Studio now includes a Publish action. Set `VITE_API_BASE_URL` in the frontend environment to the deployed API URL; the app creates a public `/quiz/{share_code}` student page and records submissions centrally. The teacher management token is shown once at publish time and stored in this browser's local storage. The Results dashboard fetches published quiz attempts from the API and combines them with local attempts; CSV export includes both sets. Configure `VITE_API_BASE_URL` using `frontend/.env.example`.
+The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. Quiz Studio includes a Publish action, a public `/quiz/{share_code}` student page, centralized submissions, and a teacher Results dashboard that combines server and local attempts. The token is shown once and stored in this browser's local storage, so keep the browser profile secure and retain a private backup. Configure `VITE_API_BASE_URL` using `frontend/.env.example`. Deployment instructions for the Dockerized API and Vercel frontend are in [backend setup](backend/README.md).
 
 ## Run locally
 ```bash
@@ -47,7 +47,7 @@ npm run preview
 ```
 
 ## Current scope and honest limitations
-- This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, student accounts, and backend APIs are not implemented yet.
+- This is an MVP. Teacher accounts, persistent cloud lessons, subscriptions, student accounts, and production-grade abuse protection are not implemented yet.
 - Quiz Studio keeps local drafts and local attempts in IndexedDB. Publishing creates a server-side quiz and a public student page; student submissions are scored and stored by the API. The Results dashboard combines local attempts with centralized submissions from published quizzes using the saved owner tokens. Owner tokens are browser-local credentials; keep the browser profile secure and retain a private backup.
 - Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile. Teachers can also trigger an immediate save with the Save now control or Ctrl/Cmd+S; leaving the board through its back control waits for a successful save.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
@@ -62,10 +62,9 @@ npm run preview
 ## Roadmap
 1. Add lesson identity/organization and a teacher-facing local lesson library.
 2. Improve microphone recording controls and recording reliability.
-3. Connect centralized teacher results to the Quiz Studio dashboard.
-4. Add teacher accounts and persistent cloud lesson metadata (never recordings).
-5. Add Free/Pro entitlements and payment integration.
-6. Add accessibility, cross-browser testing, and production deployment.
+3. Add teacher accounts and persistent cloud lesson metadata (never recordings).
+4. Add Free/Pro entitlements and payment integration.
+5. Add accessibility, cross-browser testing, and production deployment.
 
 ## Product principles
 - Fast to open and easy to use during a live class.
