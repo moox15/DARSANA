@@ -55,3 +55,17 @@ export async function getAdminOverview(token: string): Promise<AdminOverview> {
 export async function getAdminTeachers(token: string): Promise<AdminTeacher[]> {
   return apiRequest<AdminTeacher[]>('/api/admin/teachers', { headers: { Authorization: 'Bearer ' + token } });
 }
+
+export type AdminTrialRequest = { id: number; full_name: string; email: string; status: string; created_at: string };
+export async function requestTrial(token: string) {
+  return apiRequest<{ request_id: number; status: string; trial_days: number }>('/api/subscriptions/trial-request', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+}
+export async function getAdminTrialRequests(token: string): Promise<AdminTrialRequest[]> {
+  return apiRequest<AdminTrialRequest[]>('/api/admin/trial-requests', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function reviewTrialRequest(id: number, token: string, action: 'approve' | 'reject') {
+  return apiRequest<{ status: string }>('/api/admin/trial-requests/' + id + '/' + action, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+}
+export async function assignTeacherPlan(id: number, token: string, plan: Plan, days: number) {
+  return apiRequest<{ status: string }>('/api/admin/teachers/' + id + '/assign-plan', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ plan, days }) });
+}
