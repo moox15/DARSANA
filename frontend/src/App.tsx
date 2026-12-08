@@ -83,7 +83,8 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
-  const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');\n  const [supportUnread, setSupportUnread] = useState(0);
+  const [accountName, setAccountName] = useState(() => localStorage.getItem('darsana-account-name') || '');
+  const [supportUnread, setSupportUnread] = useState(0);
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
@@ -100,7 +101,8 @@ export default function App() {
     void refreshUnread();
     const timer = window.setInterval(refreshUnread, 15000);
     return () => window.clearInterval(timer);
-  }, [subscriptionToken]);\n  const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
+  }, [subscriptionToken]);
+  const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
