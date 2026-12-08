@@ -9,11 +9,11 @@ from email.message import EmailMessage
 from fastapi import APIRouter, Depends, Header, HTTPException
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import SubscriptionAccount, ReferralReward
+from .models import SubscriptionAccount
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -114,15 +114,6 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     )
     db.add(account)
     db.flush()
-    if referrer:
-        count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == referrer.id)) or 0
-        rewards = db.scalar(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_id == referrer.id)) or 0
-        milestone = (rewards + 1) * 10
-        if count >= milestone:
-            base = as_utc(referrer.expires_at) if referrer.expires_at and as_utc(referrer.expires_at) > now else now
-            referrer.active_plan = "pro"
-            referrer.expires_at = base + timedelta(days=30)
-            db.add(ReferralReward(referrer_id=referrer.id, milestone=milestone, rewarded_days=30))
     db.commit()
     db.refresh(account)
     return session_response(account, db)
@@ -173,18 +164,6 @@ def google_login(payload: GoogleLoginInput, db: Session = Depends(get_db)):
         )
         db.add(account)
         db.flush()
-        if referrer:
-            count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == referrer.id)) or 0
-            rewards = db.scalar(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_id == referrer.id)) or 0
-            milestone = (rewards + 1) * 10
-            if count >= milestone:
-                base = as_utc(referrer.expires_at) if referrer.expires_at and as_utc(referrer.expires_at) > now else now
-                referrer.active_plan = "pro"
-                referrer.expires_at = base + timedelta(days=30)
-                db.add(ReferralReward(referrer_id=referrer.id, milestone=milestone, rewarded_days=30))
-    else:
-        account.google_sub = google_sub
-        account.email = email
     db.commit()
     db.refresh(account)
     return session_response(account, db)
