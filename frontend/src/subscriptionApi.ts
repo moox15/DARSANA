@@ -60,6 +60,14 @@ export type AdminTeacher = {
 export async function getAdminOverview(token: string): Promise<AdminOverview> {
   return apiRequest<AdminOverview>('/api/admin/overview', { headers: { Authorization: 'Bearer ' + token } });
 }
+export type AdminWelcomeTrial = { id: number; full_name: string; email: string; status: string; expires_at: string; created_at: string; referral_code?: string | null; referred_by_id?: number | null };
+export async function getAdminWelcomeTrials(token: string): Promise<AdminWelcomeTrial[]> {
+  return apiRequest<AdminWelcomeTrial[]>('/api/admin/welcome-trials', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function reviewAdminWelcomeTrial(id: number, token: string, action: 'approve' | 'reject') {
+  return apiRequest<{ status: string; plan: Plan }>('/api/admin/welcome-trials/' + id + '/' + action, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+}
+
 export async function getAdminTeachers(token: string): Promise<AdminTeacher[]> {
   return apiRequest<AdminTeacher[]>('/api/admin/teachers', { headers: { Authorization: 'Bearer ' + token } });
 }
