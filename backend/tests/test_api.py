@@ -30,7 +30,12 @@ def build_client():
 
 def make_paid_token(client, monkeypatch, plan="plus"):
     monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
-    payment = client.post("/api/subscriptions/requests", json={
+    account = client.post("/api/auth/register", json={
+        "full_name": "Teacher One", "email": f"teacher-{plan}@example.com", "password": "StrongPass123",
+    }).json()
+    payment = client.post("/api/subscriptions/requests", headers={
+        "Authorization": f"Bearer {account['access_token']}",
+    }, json={
         "full_name": "Teacher One", "phone": "01000000000",
         "plan": plan, "transaction_reference": "TX-" + plan.upper(),
     }).json()
@@ -38,7 +43,7 @@ def make_paid_token(client, monkeypatch, plan="plus"):
         f"/api/admin/payment-requests/{payment['request_id']}/approve",
         headers={"X-Admin-Key": "test-admin-secret"},
     )
-    return payment["access_token"]
+    return account["access_token"]
 
 
 def test_public_quiz_hides_answer_and_attempt_is_saved(monkeypatch):
@@ -94,7 +99,12 @@ def test_postgres_urls_are_normalized_for_psycopg():
 def test_manual_subscription_request_requires_admin_approval(monkeypatch):
     monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
     client = build_client()
-    created = client.post("/api/subscriptions/requests", json={
+    account = client.post("/api/auth/register", json={
+        "full_name": "Teacher One", "email": "teacher-payment@example.com", "password": "StrongPass123",
+    }).json()
+    created = client.post("/api/subscriptions/requests", headers={
+        "Authorization": f"Bearer {account['access_token']}",
+    }, json={
         "full_name": "Teacher One",
         "phone": "01000000000",
         "plan": "plus",
@@ -103,7 +113,7 @@ def test_manual_subscription_request_requires_admin_approval(monkeypatch):
     assert created.status_code == 201
     request_data = created.json()
     assert request_data["amount_egp"] == 50
-    token = request_data["access_token"]
+    token = account["access_token"]
     assert client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {token}"}).json()["plan"] == "free"
 
     pending = client.get("/api/admin/payment-requests", headers={"X-Admin-Key": "test-admin-secret"})
@@ -138,7 +148,12 @@ def test_free_plan_cannot_publish_quiz():
 
 def test_expired_or_free_account_cannot_publish():
     client = build_client()
-    created = client.post("/api/subscriptions/requests", json={
+    account = client.post("/api/auth/register", json={
+        "full_name": "Free Teacher", "email": "free-teacher@example.com", "password": "StrongPass123",
+    }).json()
+    created = client.post("/api/subscriptions/requests", headers={
+        "Authorization": f"Bearer {account['access_token']}",
+    }, json={
         "full_name": "Free Teacher",
         "phone": "01000000000",
         "plan": "plus",
@@ -146,7 +161,7 @@ def test_expired_or_free_account_cannot_publish():
     }).json()
     response = client.post(
         "/api/quizzes",
-        headers={"X-Subscription-Token": created["access_token"]},
+        headers={"X-Subscription-Token": account["access_token"]},
         json={"title": "Blocked Quiz", "questions": [{"prompt": "Q?", "options": ["A", "B"], "answer": 0}]},
     )
     assert response.status_code == 402
