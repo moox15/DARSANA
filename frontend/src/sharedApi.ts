@@ -1,7 +1,6 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  if (!API_BASE) throw new Error('لم يتم إعداد عنوان الخادم. أضف VITE_API_BASE_URL في إعدادات النشر.');
   const response = await fetch(API_BASE + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
