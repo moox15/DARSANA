@@ -75,8 +75,8 @@ async function deleteLocalLesson(id: string): Promise<void> {
 
 export default function App() {
   const [view, setView] = useState<View>('home');
-  const [publicQuizCode, setPublicQuizCode] = useState(() => window.location.pathname.match(/^\\/quiz\\/([A-Za-z0-9_-]+)\\/?$/)?.[1] || '');
-  useEffect(() => { const syncPath = () => setPublicQuizCode(window.location.pathname.match(/^\\/quiz\\/([A-Za-z0-9_-]+)\\/?$/)?.[1] || ''); window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
+  const [publicQuizCode, setPublicQuizCode] = useState(() => window.location.pathname.match(/^\/quiz\/([A-Za-z0-9_-]+)\/?$/)?.[1] || '');
+  useEffect(() => { const syncPath = () => setPublicQuizCode(window.location.pathname.match(/^\/quiz\/([A-Za-z0-9_-]+)\/?$/)?.[1] || ''); window.addEventListener('popstate', syncPath); return () => window.removeEventListener('popstate', syncPath); }, []);
   const [localLessons, setLocalLessons] = useState<LocalLesson[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState(false);
