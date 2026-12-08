@@ -57,7 +57,7 @@ def create_app() -> FastAPI:
         inspector = inspect(engine)
         if "subscription_accounts" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("subscription_accounts")}
-            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE", "referral_code": "VARCHAR(16)", "referred_by_id": "INTEGER", "welcome_trial_expires_at": "TIMESTAMP"}
+            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE", "referral_code": "VARCHAR(16)", "referred_by_id": "INTEGER", "welcome_trial_expires_at": "TIMESTAMP", "welcome_trial_review_status": "VARCHAR(16) NOT NULL DEFAULT 'pending'", "welcome_trial_reviewed_at": "TIMESTAMP"}
             with engine.begin() as connection:
                 for name, kind in additions.items():
                     if name not in cols:
@@ -497,6 +497,32 @@ def create_app() -> FastAPI:
             "total_attempts": total_attempts,
         }
 
+    @app.get("/api/admin/welcome-trials")
+    def admin_welcome_trials(authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        rows = db.scalars(select(SubscriptionAccount).where(SubscriptionAccount.welcome_trial_expires_at.is_not(None)).order_by(SubscriptionAccount.created_at.desc())).all()
+        return [{"id": a.id, "full_name": a.full_name, "email": a.email or "", "status": a.welcome_trial_review_status,
+                 "expires_at": a.welcome_trial_expires_at, "created_at": a.created_at, "referral_code": a.referral_code,
+                 "referred_by_id": a.referred_by_id} for a in rows]
+
+    @app.post("/api/admin/welcome-trials/{account_id}/{action}")
+    def review_welcome_trial(account_id: int, action: str, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
+        require_admin(x_admin_key, authorization)
+        if action not in {"approve", "reject"}:
+            raise HTTPException(status_code=400, detail="Invalid action")
+        account = db.get(SubscriptionAccount, account_id)
+        if account is None or account.welcome_trial_expires_at is None:
+            raise HTTPException(status_code=404, detail="Welcome trial not found")
+        if account.welcome_trial_review_status != "pending":
+            raise HTTPException(status_code=409, detail="Welcome trial already reviewed")
+        account.welcome_trial_review_status = "approved" if action == "approve" else "rejected"
+        account.welcome_trial_reviewed_at = utc_now()
+        if action == "reject":
+            account.active_plan = "free"
+            account.expires_at = None
+        db.commit()
+        return {"status": account.welcome_trial_review_status, "plan": current_plan(account)}
+
     @app.get("/api/admin/teachers")
     def admin_teachers(
         authorization: str | None = Header(default=None),
@@ -516,6 +542,7 @@ def create_app() -> FastAPI:
             "referral_code": account.referral_code,
             "referred_by_id": account.referred_by_id,
             "welcome_trial_expires_at": account.welcome_trial_expires_at,
+            "welcome_trial_review_status": account.welcome_trial_review_status,
             "referral_code": account.referral_code,
             "referred_by_id": account.referred_by_id,
             "welcome_trial_expires_at": account.welcome_trial_expires_at,
