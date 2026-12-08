@@ -100,3 +100,47 @@ class AdminPaymentRequest(BaseModel):
     transaction_reference: str
     status: str
     created_at: datetime
+
+
+class RegisterInput(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class GoogleLoginInput(BaseModel):
+    credential: str = Field(min_length=20)
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    id: int
+    full_name: str
+    email: str
+    plan: Literal["free", "plus", "pro"]
+    expires_at: datetime | None = None
+
+
+class ForgotPasswordInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+
+class ResetPasswordInput(BaseModel):
+    token: str = Field(min_length=20)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class AdminLoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class AdminLoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
