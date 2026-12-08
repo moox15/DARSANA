@@ -13,7 +13,7 @@ DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The MV
 - Import a PDF as editable lesson pages and draw over each original page.
 - Export the complete lesson as one PDF, combining every page background with its annotations.
 - Download and restore a versioned JSON lesson backup containing all pages, drawings, and imported PDF page images.
-- Quiz Studio for creating and editing multiple-choice quizzes, selecting correct answers, previewing and scoring attempts, and exporting quiz JSON.
+- Quiz Studio for creating and editing multiple-choice quizzes, student-mode attempts with student names, locally saved scores, a results dashboard, CSV results export, and quiz JSON export.
 - Optional microphone audio can be enabled or disabled before recording.
 - Record the current board page and optional microphone audio locally as WebM.
 - No camera capture and no recording upload or cloud video storage.
@@ -35,7 +35,7 @@ npm run preview
 
 ## Current scope and honest limitations
 - This is the frontend MVP; authentication, persistent cloud lessons, subscriptions, student accounts, and backend APIs are not implemented yet.
-- Quiz Studio saves quiz definitions in the same local IndexedDB store under separate `quiz:` records. Quiz preview scoring runs in the browser; public sharing, student submissions, and centralized results are not implemented.
+- Quiz Studio saves quiz definitions and student attempts in the same local IndexedDB store under separate `quiz:` and `attempt:` records. Student-mode scoring runs in the browser; the results dashboard and CSV export include attempts made in this browser only. Public sharing links, remote submissions from other devices, and centralized results are not implemented.
 - Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile. Teachers can also trigger an immediate save with the Save now control or Ctrl/Cmd+S; leaving the board through its back control waits for a successful save.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
 - Teachers can export a portable JSON backup and restore it later. Imported backups are validated before replacing the current lesson.
@@ -49,7 +49,7 @@ npm run preview
 ## Roadmap
 1. Add lesson identity/organization and a teacher-facing local lesson library.
 2. Improve microphone recording controls and recording reliability.
-3. Add subject-specific teaching tools and quiz studio.
+3. Add subject-specific teaching tools and student quiz workflows.
 4. Add FastAPI + PostgreSQL for accounts and lesson metadata (never recordings).
 5. Add Free/Pro entitlements and payment integration.
 6. Add accessibility, cross-browser testing, and production deployment.
