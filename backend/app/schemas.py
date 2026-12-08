@@ -108,6 +108,7 @@ class RegisterInput(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=8, max_length=128)
+    referral_code: str | None = Field(default=None, min_length=4, max_length=16)
 
 
 class LoginInput(BaseModel):
@@ -117,6 +118,7 @@ class LoginInput(BaseModel):
 
 class GoogleLoginInput(BaseModel):
     credential: str = Field(min_length=20)
+    referral_code: str | None = Field(default=None, min_length=4, max_length=16)
 
 
 class AuthResponse(BaseModel):
@@ -127,6 +129,8 @@ class AuthResponse(BaseModel):
     email: str
     plan: Literal["free", "plus", "pro"]
     expires_at: datetime | None = None
+    welcome_trial_expires_at: datetime | None = None
+    referral_code: str | None = None
 
 
 class ForgotPasswordInput(BaseModel):
