@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { createPaymentRequest, getSubscription, requestTrial, type Plan, type SubscriptionInfo } from '../subscriptionApi';
 
-const cashNumber = import.meta.env.VITE_VODAFONE_CASH_NUMBER || '';
+const cashNumber = import.meta.env.VITE_VODAFONE_CASH_NUMBER || '01022012702';
 
 export default function SubscriptionPage({ english, token, onToken, onBack, onRefresh }: {
   english: boolean; token: string; onToken: (value: string) => void; onBack: () => void;
@@ -58,9 +58,9 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     </div>
     <form className="subscription-form" onSubmit={submit}>
       <h2><CreditCard size={18}/>{t('طلب تفعيل الاشتراك','Request subscription activation')}</h2>
-      <p>{t('حوّل المبلغ إلى رقم فودافون كاش التالي، ثم اكتب بيانات التحويل. لا يتم التفعيل إلا بعد مراجعة الإدارة.', 'Transfer the amount to the Vodafone Cash number below, then enter the transfer details. Activation happens only after admin verification.')}</p>
-      <div className="cash-number"><span>{t('رقم فودافون كاش','Vodafone Cash number')}</span><strong>{cashNumber || t('سيتم إعلانه قريبًا','To be configured')}</strong></div>
-      {!cashNumber && <p className="subscription-warning">{t('رقم المحفظة لم يتم ضبطه بعد. أضف VITE_VODAFONE_CASH_NUMBER في إعدادات الواجهة قبل استقبال المدفوعات.', 'Wallet number is not configured yet. Set VITE_VODAFONE_CASH_NUMBER before accepting payments.')}</p>}
+      <p>{t('حوّل المبلغ إلى رقم فودافون كاش التالي، ثم اكتب بيانات التحويل وأرسل الطلب للتأكيد. سيتم تفعيل الباقة يدويًا بعد مراجعة التحويل.', 'Transfer the amount to the Vodafone Cash number below, enter the transfer details, and submit your confirmation. Your plan will be activated manually after payment verification.')}</p>
+      <div className="cash-number"><span>{t('رقم فودافون كاش','Vodafone Cash number')}</span><strong>{cashNumber || t('01022012702','To be configured')}</strong></div>
+      {!cashNumber && <p className="subscription-warning">{t('حوّل قيمة الاشتراك على الرقم الموضح، ثم أدخل رقم العملية لتأكيد طلبك. التفعيل بعد مراجعة التحويل.', 'Transfer the subscription amount to the displayed number, then enter the transaction reference to confirm your request. Activation follows payment review.')}</p>}
       <div className="subscription-fields">
         <label>{t('الاسم الكامل','Full name')}<input required minLength={2} value={name} onChange={e => setName(e.target.value)} placeholder={t('اسم المدرس','Teacher name')}/></label>
         <label>{t('رقم الموبايل','Mobile number')}<input required minLength={8} value={phone} onChange={e => setPhone(e.target.value)} placeholder="01xxxxxxxxx"/></label>
@@ -68,7 +68,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
       </div>
       {error && <p className="subscription-error" role="alert">{error}</p>}
       {message && <p className="subscription-success"><CheckCircle2 size={16}/>{message}</p>}
-      <button className="primary-btn" type="submit" disabled={loading || !cashNumber}>{loading ? t('جاري إرسال الطلب...','Submitting...') : t('إرسال طلب التفعيل','Submit activation request')}</button>
+      <button className="primary-btn" type="submit" disabled={loading}>{loading ? t('جاري إرسال الطلب...','Submitting...') : t('إرسال طلب التفعيل','Submit activation request')}</button>
       <small className="subscription-note"><ShieldCheck size={14}/>{t('لا تشارك أي رمز سري أو OTP. الإدارة تحتاج رقم العملية فقط للتحقق من التحويل.', 'Never share your PIN or OTP. Admin only needs the transaction reference to verify the transfer.')}</small>
     </form>
     <div className="subscription-international"><Clock3 size={16}/>{t('الدفع الدولي للمستخدمين خارج مصر قيد التجهيز. الأسعار ستظل معروضة بالجنيه المصري.', 'International payment options are being prepared. Prices will remain displayed in EGP.')}</div>
