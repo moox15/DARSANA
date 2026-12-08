@@ -1,4 +1,6 @@
 import hashlib
+import hmac
+import base64
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -16,6 +18,7 @@ from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
+    AdminLoginInput, AdminLoginResponse,
 )
 
 
@@ -99,12 +102,32 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=401, detail="Invalid subscription access token")
         return account
 
-    def require_admin(x_admin_key: str | None) -> None:
+    def make_admin_token(email: str) -> str:
+        expires = int((utc_now() + timedelta(hours=8)).timestamp())
+        payload = base64.urlsafe_b64encode((email + "|" + str(expires)).encode()).decode().rstrip("=")
+        secret = os.getenv("DARSANA_AUTH_SECRET", "")
+        signature = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+        return payload + "." + signature
+
+    def valid_admin_token(token: str) -> bool:
+        try:
+            payload, signature = token.split(".", 1)
+            secret = os.getenv("DARSANA_AUTH_SECRET", "")
+            expected = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+            raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode()
+            email, expires = raw.rsplit("|", 1)
+            return bool(secret and hmac.compare_digest(signature, expected) and email.lower() == os.getenv("DARSANA_ADMIN_EMAIL", "").lower() and int(expires) > int(utc_now().timestamp()))
+        except (ValueError, TypeError):
+            return False
+
+    def require_admin(x_admin_key: str | None, authorization: str | None = None) -> None:
         expected = os.getenv("DARSANA_ADMIN_KEY", "")
-        if not expected:
+        bearer = authorization.removeprefix("Bearer ").strip() if authorization and authorization.startswith("Bearer ") else ""
+        if (expected and x_admin_key and secrets.compare_digest(x_admin_key, expected)) or (bearer and valid_admin_token(bearer)):
+            return
+        if not expected and not os.getenv("DARSANA_ADMIN_EMAIL"):
             raise HTTPException(status_code=503, detail="Admin actions are not configured")
-        if not x_admin_key or not secrets.compare_digest(x_admin_key, expected):
-            raise HTTPException(status_code=401, detail="Invalid admin key")
+        raise HTTPException(status_code=401, detail="Invalid admin credentials")
 
     def current_plan(account: SubscriptionAccount) -> str:
         if account.active_plan == "free" or not account.expires_at:
@@ -188,12 +211,22 @@ def create_app() -> FastAPI:
             pending_plan=pending.plan if pending else None,
         )
 
+    @app.post("/api/admin/login", response_model=AdminLoginResponse)
+    def admin_login(payload: AdminLoginInput):
+        email = os.getenv("DARSANA_ADMIN_EMAIL", "").strip().lower()
+        password = os.getenv("DARSANA_ADMIN_PASSWORD", "")
+        if not email or not password or not os.getenv("DARSANA_AUTH_SECRET"):
+            raise HTTPException(status_code=503, detail="Admin account is not configured")
+        if payload.email.strip().lower() != email or not secrets.compare_digest(payload.password, password):
+            raise HTTPException(status_code=401, detail="بيانات دخول الأدمن غير صحيحة")
+        return AdminLoginResponse(access_token=make_admin_token(email))
     @app.get("/api/admin/payment-requests", response_model=list[AdminPaymentRequest])
     def list_payment_requests(
         x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        authorization: str | None = Header(default=None),
         db: Session = Depends(get_db),
     ):
-        require_admin(x_admin_key)
+        require_admin(x_admin_key, authorization)
         rows = db.scalars(select(PaymentRequest).order_by(PaymentRequest.created_at.desc())).all()
         return [
             AdminPaymentRequest(
@@ -208,9 +241,10 @@ def create_app() -> FastAPI:
     def approve_payment_request(
         request_id: int,
         x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        authorization: str | None = Header(default=None),
         db: Session = Depends(get_db),
     ):
-        require_admin(x_admin_key)
+        require_admin(x_admin_key, authorization)
         payment = db.get(PaymentRequest, request_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment request not found")
@@ -230,9 +264,10 @@ def create_app() -> FastAPI:
     def reject_payment_request(
         request_id: int,
         x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        authorization: str | None = Header(default=None),
         db: Session = Depends(get_db),
     ):
-        require_admin(x_admin_key)
+        require_admin(x_admin_key, authorization)
         payment = db.get(PaymentRequest, request_id)
         if payment is None:
             raise HTTPException(status_code=404, detail="Payment request not found")
