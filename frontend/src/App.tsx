@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronLeft, CircleHelp, Clock3, FilePlus2, FolderOpen, GraduationCap, Home, Languages, LayoutDashboard, Menu, Plus, Settings, Sparkles, WandSparkles, X, Trash2, CalendarDays, FileText, RefreshCw, Search, Pencil } from 'lucide-react';
+import { BookOpen, LogOut, ChevronLeft, CircleHelp, Clock3, FilePlus2, FolderOpen, GraduationCap, Home, Languages, LayoutDashboard, Menu, Plus, Settings, Sparkles, WandSparkles, X, Trash2, CalendarDays, FileText, RefreshCw, Search, Pencil } from 'lucide-react';
 import Whiteboard from './components/Whiteboard';
 import QuizStudio from './components/QuizStudio';
 import PublicQuizPage from './components/PublicQuizPage';
@@ -185,7 +185,7 @@ export default function App() {
         <button className={`nav-item ${view === 'quiz' ? 'active' : ''}`} onClick={() => { setView('quiz'); setMobileMenu(false); }}><WandSparkles size={18}/><span>{t('منشئ الاختبارات', 'Quiz Studio')}</span></button>
         <button className="nav-item" onClick={() => setView('home')}><Clock3 size={18}/><span>{t('أدوات الفصل', 'Classroom tools')}</span></button>
       </nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{t('محمد حسين', 'Mohamed Hussein')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{t('محمد حسين', 'Mohamed Hussein')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div><button className="nav-item" onClick={() => { localStorage.removeItem('darsana-subscription-token'); setSubscriptionToken(''); setPlan('free'); }}><LogOut size={17}/><span>{t('تسجيل الخروج', 'Sign out')}</span></button></div>
     </aside>
     {mobileMenu && <button className="scrim" aria-label="close menu" onClick={() => setMobileMenu(false)}/>}
     <main className="main">
