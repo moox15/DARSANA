@@ -25,3 +25,9 @@ export async function getAdminPaymentRequests(token: string): Promise<AdminPayme
 export async function reviewPaymentRequest(id: number, token: string, action: 'approve' | 'reject') {
   return apiRequest<{ status: string }>('/api/admin/payment-requests/' + id + '/' + action, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
 }
+
+
+export type TeacherAccount = { id: number; full_name: string; email: string; plan: Plan; expires_at: string | null };
+export async function getTeacherAccount(token: string): Promise<TeacherAccount> {
+  return apiRequest<TeacherAccount>('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+}
