@@ -51,3 +51,17 @@ The container listens on the host-provided `PORT` (or 8000 locally). Configure a
 Import the repository into Vercel and set the project Root Directory to `frontend`. Add the environment variable `VITE_API_BASE_URL` with the public HTTPS URL of the deployed API (no trailing slash), then deploy. The `frontend/vercel.json` file configures client-side routes such as `/quiz/{share_code}` to load the SPA.
 
 After deploying the frontend, update the backend's `CORS_ORIGINS` to its exact production domain and redeploy/restart the API.
+
+
+## Manual subscriptions (Vodafone Cash MVP)
+
+- Set `DARSANA_ADMIN_KEY` to a long random secret in the API host environment. Never put this key in the frontend.
+- Set `VITE_VODAFONE_CASH_NUMBER` in the frontend host to the receiving wallet number.
+- Teachers submit their name, phone, selected plan, and transfer reference from the Plans page. The API stores a hashed browser access token and creates a pending request.
+- Plus costs 50 EGP per 30-day period; Pro costs 100 EGP per 30-day period. Prices are enforced by the API, not accepted from the browser.
+- Admin review screen: open `/admin/subscriptions` on the deployed frontend and enter the `DARSANA_ADMIN_KEY`. Verify the money arrived in the wallet before approving.
+- API admin endpoints: `GET /api/admin/payment-requests`, `POST /api/admin/payment-requests/{id}/approve`, and `POST /api/admin/payment-requests/{id}/reject`. All require the `X-Admin-Key` header.
+- A newly created subscription token is shown to the browser once and stored in local storage. Clearing browser data can lose access; account login/recovery is not implemented yet.
+- This initial manual flow supports Vodafone Cash in Egypt. International payment gateway support is not implemented yet, although all prices are displayed in EGP.
+
+The current frontend enforces the Free vs paid feature boundary for the quiz studio, PDF tools, exports, backups, and lesson recording. Pro currently receives the Plus feature set; the planned AI and advanced classroom tools are not advertised as active features until implemented. For a production commercial launch, add teacher accounts/recovery and server-side authorization to every paid API operation before relying on client-side feature gating alone.
