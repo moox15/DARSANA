@@ -68,3 +68,13 @@ The current frontend enforces the Free vs paid feature boundary for the quiz stu
 
 
 Plan feature boundary: lesson recording and microphone controls are Pro-exclusive. Plus includes quiz creation/results and PDF import/export, image export, and backup/restore. Pro remains marked as coming soon in the frontend until its complete feature set is ready.
+
+
+## Teacher accounts and Google sign-in
+
+- Teacher accounts can register with email/password at `POST /api/auth/register`, sign in at `POST /api/auth/login`, or use Google Identity Services at `POST /api/auth/google`.
+- Set `GOOGLE_CLIENT_ID` on the API and `VITE_GOOGLE_CLIENT_ID` on the frontend to the same Google OAuth Web Client ID. Add the deployed frontend origin and localhost development origin to the OAuth Authorized JavaScript origins in Google Cloud.
+- Password reset uses SMTP. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `FRONTEND_URL`.
+- The admin login at `/admin/subscriptions` uses `DARSANA_ADMIN_EMAIL`, `DARSANA_ADMIN_PASSWORD`, and `DARSANA_AUTH_SECRET`. Admin sessions are signed and expire after eight hours. Keep these values server-side only.
+- New quizzes are associated with the authenticated teacher account. Existing quizzes created before account ownership was introduced remain legacy records and are not automatically assigned to a teacher.
+- Existing SQLite/PostgreSQL databases receive additive nullable identity columns at API startup. Back up production data before deploying schema changes.
