@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward
 from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
@@ -57,12 +57,14 @@ def create_app() -> FastAPI:
         inspector = inspect(engine)
         if "subscription_accounts" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("subscription_accounts")}
-            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE"}
+            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE", "referral_code": "VARCHAR(16)", "referred_by_id": "INTEGER", "welcome_trial_expires_at": "TIMESTAMP"}
             with engine.begin() as connection:
                 for name, kind in additions.items():
                     if name not in cols:
                         connection.execute(text(f"ALTER TABLE subscription_accounts ADD COLUMN IF NOT EXISTS {name} {kind}"))
                 connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_email ON subscription_accounts (email)"))
+                connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_referral_code ON subscription_accounts (referral_code)"))
+                connection.execute(text("CREATE INDEX IF NOT EXISTS ix_subscription_accounts_referred_by_id ON subscription_accounts (referred_by_id)"))
                 connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_google_sub ON subscription_accounts (google_sub)"))
         if "quizzes" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("quizzes")}
@@ -209,6 +211,19 @@ def create_app() -> FastAPI:
             amount_egp=payment.amount_egp,
             access_token=access_token,
         )
+
+    @app.get("/api/referrals/me")
+    def referral_summary(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        if not account.referral_code:
+            account.referral_code = secrets.token_hex(5).upper()
+            db.commit()
+        count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == account.id)) or 0
+        rewards = db.scalars(select(ReferralReward).where(ReferralReward.referrer_id == account.id).order_by(ReferralReward.milestone)).all()
+        base_url = os.getenv("FRONTEND_URL", "https://darsana-orpin.vercel.app").rstrip("/")
+        return {"referral_code": account.referral_code, "referral_link": f"{base_url}/?ref={account.referral_code}",
+                "qualified_referrals": count, "next_reward_at": (len(rewards) + 1) * 10,
+                "rewards": [{"milestone": r.milestone, "days": r.rewarded_days, "created_at": r.created_at} for r in rewards]}
 
     @app.get("/api/subscriptions/me", response_model=SubscriptionStatus)
     def get_subscription(
@@ -497,6 +512,9 @@ def create_app() -> FastAPI:
             "plan": current_plan(account),
             "expires_at": account.expires_at,
             "created_at": account.created_at,
+            "referral_code": account.referral_code,
+            "referred_by_id": account.referred_by_id,
+            "welcome_trial_expires_at": account.welcome_trial_expires_at,
         } for account in accounts]
 
     @app.get("/api/admin/payment-requests", response_model=list[AdminPaymentRequest])
