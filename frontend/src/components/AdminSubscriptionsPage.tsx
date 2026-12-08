@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
+import SupportCenter from './SupportCenter';
 import { Activity, BookOpen, Check, CreditCard, GraduationCap, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, X } from 'lucide-react';
 import {
   getAdminPaymentRequests, reviewPaymentRequest, loginAdmin,
@@ -6,7 +8,7 @@ import {
   type AdminPaymentRequest, type AdminOverview, type AdminTeacher, type AdminTrialRequest,
 } from '../subscriptionApi';
 
-type Tab = 'overview' | 'teachers' | 'payments' | 'trials';
+type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'support';
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7e9ee', borderRadius: 16, padding: 18 };
 const button: React.CSSProperties = { border: '1px solid #dce1e8', background: '#fff', borderRadius: 10, padding: '9px 13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7, color: '#243044', fontWeight: 600 };
 const muted: React.CSSProperties = { color: '#687386', fontSize: 13 };
@@ -114,10 +116,11 @@ export default function AdminSubscriptionsPage() {
       <div style={{ display: 'flex', gap: 8 }}><button style={button} onClick={() => void loadDashboard()} disabled={loading}><RefreshCw size={15}/> تحديث</button><button style={button} onClick={signOut}><LogOut size={15}/> خروج</button></div>
     </div>
     <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }, { id: 'trials', label: 'طلبات التجربة', icon: ShieldCheck }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}</button>)}
+      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }, { id: 'trials', label: 'طلبات التجربة', icon: ShieldCheck }, { id: 'support', label: 'مركز المساعدة', icon: MessageCircle }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}</button>)}
     </nav>
     {error && <div style={{ ...panel, color: '#b42318', marginBottom: 14 }}>{error}</div>}
     {loading && <p style={muted}>جاري تحديث البيانات...</p>}
+    {tab === 'support' && <SupportCenter mode="admin" token={adminToken}/>}
     {tab === 'overview' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(175px,1fr))', gap: 12 }}>
       {stats.map(item => <div key={item.label} style={panel}><div style={{ display: 'flex', justifyContent: 'space-between', color: '#687386' }}><span style={{ fontSize: 13 }}>{item.label}</span><item.icon size={19}/></div><strong style={{ display: 'block', fontSize: 27, marginTop: 14, color: '#172b4d' }}>{item.value}</strong></div>)}
       <div style={{ ...panel, gridColumn: '1 / -1' }}><b>آخر طلبات الاشتراك</b><div style={{ overflowX: 'auto', marginTop: 12 }}><table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}><thead><tr><th style={{ padding: 9 }}>المدرس</th><th>البريد الإلكتروني</th><th>الباقة</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>{rows.slice(0,5).map(row => <tr key={row.id}><td style={{ padding: 9, borderTop: '1px solid #edf0f4' }}>{row.full_name}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.email || '—'}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.plan.toUpperCase()}</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.amount_egp} ج.م</td><td style={{ borderTop: '1px solid #edf0f4' }}>{row.status}</td></tr>)}</tbody></table>{rows.length === 0 && <p style={muted}>لا توجد طلبات حتى الآن.</p>}</div></div>
