@@ -168,17 +168,25 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     } catch (e) { console.error(e); setAttemptError(t('تعذر حفظ المحاولة على هذا الجهاز. حاول مرة أخرى.','Could not save this attempt on this device. Please try again.')); }
     finally { setSavingAttempt(false); }
   };
-  const allAttempts = [...attempts, ...remoteAttempts].sort((a, b) => b.submittedAt - a.submittedAt);\n  const average = allAttempts.length ? Math.round(allAttempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / allAttempts.length) : 0;
+  const allAttempts = [...attempts, ...remoteAttempts].sort((a, b) => b.submittedAt - a.submittedAt);
+  const average = allAttempts.length ? Math.round(allAttempts.reduce((n, a) => n + a.score / Math.max(a.total, 1) * 100, 0) / allAttempts.length) : 0;
   const publish = async (quiz: Quiz) => {
-    const existing = publishedCodes[quiz.id];\n    if (existing) { const shareUrl = window.location.origin + '/quiz/' + (typeof existing === 'string' ? existing : existing.share_code); try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ } alert(t('رابط الاختبار: ' + shareUrl, 'Quiz link: ' + shareUrl)); return; }
+    const existing = publishedCodes[quiz.id];
+    if (existing) {
+      const shareUrl = window.location.origin + '/quiz/' + existing.share_code;
+      try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ }
+      alert(t('رابط الاختبار: ' + shareUrl, 'Quiz link: ' + shareUrl));
+      return;
+    }
     setPublishingId(quiz.id);
     try {
       const created: PublishedQuiz = await publishQuiz({ title: quiz.title, subject: quiz.subject, questions: quiz.questions.map(q => ({ prompt: q.prompt, options: q.options, answer: q.answer })) });
       const owners = JSON.parse(localStorage.getItem('darsana-owner-tokens') || '{}') as Record<string, string>;
       owners[String(created.id)] = created.manage_token;
       localStorage.setItem('darsana-owner-tokens', JSON.stringify(owners));
-      const links = { ...publishedCodes, [quiz.id]: created.share_code };
+      const links = { ...publishedCodes, [quiz.id]: { share_code: created.share_code, server_id: created.id } };
       setPublishedCodes(links);
+      localStorage.setItem('darsana-published-quizzes', JSON.stringify(links));
       const shareUrl = window.location.origin + created.share_url_path;
       try { await navigator.clipboard.writeText(shareUrl); } catch { /* clipboard may be unavailable */ }
       alert(t('تم نشر الاختبار! رابط الطلاب:\n' + shareUrl + '\n\nتم حفظ رمز إدارة النتائج على هذا المتصفح. احتفظ بنسخة آمنة منه.', 'Quiz published! Student link:\n' + shareUrl + '\n\nThe teacher token is saved in this browser. Keep a secure backup.'));
