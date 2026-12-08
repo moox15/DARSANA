@@ -19,6 +19,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('token') || '');
+  const [referralCode] = useState(() => (new URLSearchParams(window.location.search).get('ref') || '').trim().toUpperCase());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const googleButton = useRef<HTMLDivElement>(null);
@@ -36,7 +37,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         callback: async response => {
           setBusy(true); setError('');
           try {
-            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential }) });
+            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential, referral_code: referralCode || null }) });
             onAuthenticated(result.access_token);
           } catch (e) { setError(e instanceof Error ? e.message : 'Google sign-in failed'); }
           finally { setBusy(false); }
@@ -64,7 +65,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         setMessage(result.message); setPassword(''); setMode('login'); window.history.replaceState({}, '', '/');
       } else {
         const result = await apiRequest<AuthResult>(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
-          method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password } : { email, password }),
+          method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password, referral_code: referralCode || null } : { email, password }),
         });
         onAuthenticated(result.access_token);
       }
