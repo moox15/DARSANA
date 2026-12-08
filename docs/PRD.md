@@ -21,6 +21,9 @@ DARSANA is a digital teaching workspace that helps educators prepare lessons, te
 ### Included
 - Responsive teacher dashboard and Arabic/English language switch.
 - Create a lesson workspace.
+- Provide a local lesson library listing saved lessons with page counts and last-updated timestamps.
+- Open a saved lesson or delete it from local browser storage.
+- Avoid accidental overwrites by assigning a unique title when a new lesson title already exists.
 - Multi-page whiteboard with numbered tabs, add/delete, and previous/next navigation.
 - Each lesson page keeps its own drawing state.
 - Pen, highlighter, eraser, undo, redo, and clear.
@@ -91,7 +94,7 @@ Pricing and usage limits must be validated with teachers before launch.
 
 ## 8. Roadmap
 1. Stabilize multi-page whiteboard, PDF rendering/export, microphone recording, and responsive layouts.
-2. Add lesson identity and a teacher-facing local lesson library.
+2. Expand local lesson organization with search, rename, and sorting.
 3. Build Quiz Studio and classroom tools.
 4. Add optional accounts and cloud lesson metadata (not media files).
 5. Add Free/Pro entitlement checks and payment integration.
