@@ -16,9 +16,12 @@ export async function createPaymentRequest(payload: PaymentRequestInput, token?:
     body: JSON.stringify(payload),
   });
 }
-export async function getAdminPaymentRequests(key: string): Promise<AdminPaymentRequest[]> {
-  return apiRequest<AdminPaymentRequest[]>('/api/admin/payment-requests', { headers: { 'X-Admin-Key': key } });
+export async function loginAdmin(email: string, password: string): Promise<{ access_token: string }> {
+  return apiRequest<{ access_token: string }>('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) });
 }
-export async function reviewPaymentRequest(id: number, key: string, action: 'approve' | 'reject') {
-  return apiRequest<{ status: string }>('/api/admin/payment-requests/' + id + '/' + action, { method: 'POST', headers: { 'X-Admin-Key': key } });
+export async function getAdminPaymentRequests(token: string): Promise<AdminPaymentRequest[]> {
+  return apiRequest<AdminPaymentRequest[]>('/api/admin/payment-requests', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function reviewPaymentRequest(id: number, token: string, action: 'approve' | 'reject') {
+  return apiRequest<{ status: string }>('/api/admin/payment-requests/' + id + '/' + action, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
 }
