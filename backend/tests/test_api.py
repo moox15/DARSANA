@@ -64,3 +64,11 @@ def test_results_require_owner_token():
     }).json()
     response = client.get(f"/api/teacher/quizzes/{created['id']}/results")
     assert response.status_code == 401
+
+
+def test_postgres_urls_are_normalized_for_psycopg():
+    from app.database import normalize_database_url
+
+    assert normalize_database_url("postgres://user:pass@host/db") == "postgresql+psycopg://user:pass@host/db"
+    assert normalize_database_url("postgresql://user:pass@host/db") == "postgresql+psycopg://user:pass@host/db"
+    assert normalize_database_url("sqlite:///./test.db") == "sqlite:///./test.db"
