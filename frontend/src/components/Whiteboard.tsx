@@ -79,6 +79,7 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const [micEnabled, setMicEnabled] = useState(true);
   const stageRef = useRef<Konva.Stage>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const backupRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -147,6 +148,62 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const undo = () => { if (!history.length) return; setRedo(r => [...r, items]); updateItems(history[history.length - 1]); setHistory(h => h.slice(0, -1)); };
   const redoAction = () => { if (!redo.length) return; setHistory(h => [...h, items]); updateItems(redo[redo.length - 1]); setRedo(r => r.slice(0, -1)); };
   const clearBoard = () => { if (!items.length) return; snapshot(); updateItems([]); };
+
+  const exportLessonBackup = () => {
+    try {
+      const backup = {
+        format: 'darsana-lesson',
+        version: 1,
+        title,
+        exportedAt: new Date().toISOString(),
+        pages,
+        activePageIndex
+      };
+      const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${title || 'DARSANA-lesson'}-backup.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setRecordMessage(t('تم تنزيل نسخة احتياطية من الدرس.', 'Lesson backup downloaded.'));
+    } catch (error) {
+      console.error('DARSANA backup export failed:', error);
+      alert(t('تعذر إنشاء النسخة الاحتياطية.', 'Could not create the lesson backup.'));
+    }
+  };
+
+  const importLessonBackup = async (file?: File) => {
+    if (!file) return;
+    try {
+      if (file.size > 50 * 1024 * 1024) throw new Error('Backup file is larger than 50 MB');
+      const data = JSON.parse(await file.text());
+      if (data?.format !== 'darsana-lesson' || data?.version !== 1 || !Array.isArray(data.pages) || data.pages.length < 1 || data.pages.length > 300) {
+        throw new Error('Unsupported or invalid DARSANA backup');
+      }
+      const restoredPages: BoardPage[] = data.pages.map((page: any, index: number) => {
+        if (!page || !Array.isArray(page.items) || page.items.length > 20000) throw new Error('Invalid page data');
+        if (page.background !== undefined && (typeof page.background !== 'string' || !page.background.startsWith('data:image/'))) throw new Error('Invalid page background');
+        const restoredItems: DrawItem[] = page.items.map((item: any) => {
+          if (!item || typeof item !== 'object' || typeof item.tool !== 'string' || typeof item.color !== 'string' || typeof item.width !== 'number' || typeof item.id !== 'number') throw new Error('Invalid drawing data');
+          if (item.points !== undefined && (!Array.isArray(item.points) || item.points.some((n: unknown) => typeof n !== 'number' || !Number.isFinite(n)))) throw new Error('Invalid drawing points');
+          return item as DrawItem;
+        });
+        return { id: typeof page.id === 'number' ? page.id : index + 1, items: restoredItems, background: page.background };
+      });
+      const nextIndex = Number.isInteger(data.activePageIndex) ? Math.min(Math.max(data.activePageIndex, 0), restoredPages.length - 1) : 0;
+      setPages(restoredPages);
+      setActivePageIndex(nextIndex);
+      setHistory([]);
+      setRedo([]);
+      setRecordMessage(t('تم استيراد النسخة الاحتياطية. سيتم حفظها تلقائيًا على هذا الجهاز.', 'Backup imported. It will now autosave on this device.'));
+    } catch (error) {
+      console.error('DARSANA backup import failed:', error);
+      alert(t('ملف النسخة الاحتياطية غير صالح أو غير مدعوم.', 'This backup file is invalid or unsupported.'));
+    } finally {
+      if (backupRef.current) backupRef.current.value = '';
+    }
+  };
   const uploadPdf = async (file?: File) => {
     if (!file) return;
     if (file.type !== 'application/pdf') { alert(t('من فضلك اختار ملف PDF.', 'Please choose a PDF file.')); return; }
@@ -235,7 +292,7 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const colors = ['#183f37','#263b80','#d97706','#be3455','#20252b'];
 
   return <section className="board-page">
-    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device')} · {saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
+    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device')} · {saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className="board-action" onClick={exportLessonBackup}><Download size={16}/><span>{t('نسخة احتياطية', 'Backup')}</span></button><button className="board-action" onClick={() => backupRef.current?.click()}><FileUp size={16}/><span>{t('استيراد نسخة', 'Restore backup')}</span></button><input ref={backupRef} type="file" accept="application/json,.json" hidden onChange={e => importLessonBackup(e.target.files?.[0])}/><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
     {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
     {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
     <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => setTool('pen')}><Pen/></button><button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => setTool('highlighter')}><Highlighter/></button><button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => setTool('eraser')}><Eraser/></button><button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => setTool('hand')}><Hand/></button></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></div>
