@@ -242,6 +242,7 @@ def create_app() -> FastAPI:
             expires_at=account.expires_at if plan != "free" else None,
             pending_request_id=pending.id if pending else None,
             pending_plan=pending.plan if pending else None,
+            welcome_trial_expires_at=account.welcome_trial_expires_at,
         )
 
     @app.post("/api/admin/login", response_model=AdminLoginResponse)
@@ -512,6 +513,9 @@ def create_app() -> FastAPI:
             "plan": current_plan(account),
             "expires_at": account.expires_at,
             "created_at": account.created_at,
+            "referral_code": account.referral_code,
+            "referred_by_id": account.referred_by_id,
+            "welcome_trial_expires_at": account.welcome_trial_expires_at,
             "referral_code": account.referral_code,
             "referred_by_id": account.referred_by_id,
             "welcome_trial_expires_at": account.welcome_trial_expires_at,
