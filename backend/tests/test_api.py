@@ -72,3 +72,39 @@ def test_postgres_urls_are_normalized_for_psycopg():
     assert normalize_database_url("postgres://user:pass@host/db") == "postgresql+psycopg://user:pass@host/db"
     assert normalize_database_url("postgresql://user:pass@host/db") == "postgresql+psycopg://user:pass@host/db"
     assert normalize_database_url("sqlite:///./test.db") == "sqlite:///./test.db"
+
+def test_manual_subscription_request_requires_admin_approval(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    client = build_client()
+    created = client.post("/api/subscriptions/requests", json={
+        "full_name": "Teacher One",
+        "phone": "01000000000",
+        "plan": "plus",
+        "transaction_reference": "TX-12345",
+    })
+    assert created.status_code == 201
+    request_data = created.json()
+    assert request_data["amount_egp"] == 50
+    token = request_data["access_token"]
+    assert client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {token}"}).json()["plan"] == "free"
+
+    pending = client.get("/api/admin/payment-requests", headers={"X-Admin-Key": "test-admin-secret"})
+    assert pending.status_code == 200
+    assert pending.json()[0]["status"] == "pending"
+
+    approved = client.post(
+        f"/api/admin/payment-requests/{request_data['request_id']}/approve",
+        headers={"X-Admin-Key": "test-admin-secret"},
+    )
+    assert approved.status_code == 200
+    status_response = client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {token}"})
+    assert status_response.status_code == 200
+    assert status_response.json()["plan"] == "plus"
+    assert status_response.json()["status"] == "active"
+
+
+def test_admin_endpoints_reject_wrong_key(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "real-secret")
+    client = build_client()
+    response = client.get("/api/admin/payment-requests", headers={"X-Admin-Key": "wrong"})
+    assert response.status_code == 401
