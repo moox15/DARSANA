@@ -6,9 +6,10 @@ import PublicQuizPage from './components/PublicQuizPage';
 import SubscriptionPage from './components/SubscriptionPage';
 import AdminSubscriptionsPage from './components/AdminSubscriptionsPage';
 import AuthPage from './components/AuthPage';
+import SupportCenter from './components/SupportCenter';
 import { getSubscription, getTeacherAccount, type Plan } from './subscriptionApi';
 
-type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions';
+type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions' | 'support';
 type LocalLesson = { id: string; pages: { items?: unknown[]; background?: string }[]; activePageIndex: number; updatedAt: number };
 
 async function getLocalLessons(): Promise<LocalLesson[]> {
@@ -170,6 +171,7 @@ export default function App() {
     { label: t('منشئ الاختبارات', 'Quiz Studio'), icon: WandSparkles, action: () => setView('quiz'), active: view === 'quiz' },
     { label: t('مكتبتي', 'My Library'), icon: FolderOpen, action: () => setView('library'), active: false },
     { label: t('الباقات والاشتراك', 'Plans & subscription'), icon: Sparkles, action: () => setView('subscriptions'), active: view === 'subscriptions' },
+    { label: t('مركز المساعدة', 'Help center'), icon: CircleHelp, action: () => setView('support'), active: view === 'support' },
   ], [english, view]);
 
   if (publicQuizCode) return <PublicQuizPage shareCode={publicQuizCode}/>;
@@ -194,12 +196,12 @@ export default function App() {
         <button className={`nav-item ${view === 'quiz' ? 'active' : ''}`} onClick={() => { setView('quiz'); setMobileMenu(false); }}><WandSparkles size={18}/><span>{t('منشئ الاختبارات', 'Quiz Studio')}</span></button>
         <button className="nav-item" onClick={() => setView('home')}><Clock3 size={18}/><span>{t('أدوات الفصل', 'Classroom tools')}</span></button>
       </nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{accountName || t('حساب المدرس', 'Teacher account')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div><button className="nav-item" onClick={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setPlan('free'); }}><LogOut size={17}/><span>{t('تسجيل الخروج', 'Sign out')}</span></button></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>{t('محتاج مساعدة؟', 'Need a hand?')}</b><p>{t('اكتشف طريقة استخدام أدوات درسنا.', 'Learn how to use Darsana tools.')}</p><button onClick={() => setView('support')}>{t('مركز المساعدة', 'Help center')} <ChevronLeft size={14}/></button></div><button className="nav-item"><Settings size={18}/><span>{t('الإعدادات', 'Settings')}</span></button><div className="profile"><div className="avatar profile-avatar">م</div><div><b>{accountName || t('حساب المدرس', 'Teacher account')}</b><small>{plan.toUpperCase()} Plan</small></div><span className="online-dot"/></div><button className="nav-item" onClick={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setPlan('free'); }}><LogOut size={17}/><span>{t('تسجيل الخروج', 'Sign out')}</span></button></div>
     </aside>
     {mobileMenu && <button className="scrim" aria-label="close menu" onClick={() => setMobileMenu(false)}/>}
     <main className="main">
       <header className="topbar"><div className="topbar-start"><button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu/></button><span className="breadcrumb">{t('مساحة العمل', 'Workspace')} <ChevronLeft size={14}/> <b>{view === 'home' ? t('الرئيسية', 'Overview') : view === 'library' ? t('دروسي', 'My Lessons') : view === 'quiz' ? t('منشئ الاختبارات', 'Quiz Studio') : t('السبورة الذكية', 'Smart Board')}</b></span></div><div className="top-actions"><button className="language-btn" onClick={() => setEnglish(!english)}><Languages size={17}/>{english ? 'العربية' : 'English'}</button><button className="upgrade-btn" onClick={() => setView('subscriptions')}><Sparkles size={16}/>{t('الباقات والاشتراك', 'Plans & subscription')}</button><div className="top-avatar">م</div></div></header>
-      {view === 'home' ? <section className="page-content">
+      {view === 'support' ? <SupportCenter mode="teacher" token={subscriptionToken}/> : view === 'home' ? <section className="page-content">
         <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>{t('مساحتك جاهزة للإبداع', 'YOUR SPACE IS READY')}</div><h1>{t('أهلاً بيك يا محمد 👋', 'Welcome back, Mohamed 👋')}</h1><p>{t('جاهز تبدأ حصة مميزة النهارده؟ كل أدواتك في مكان واحد.', 'Ready for a great lesson today? All your tools, in one place.')}</p></div><button className="primary-btn" onClick={() => setShowNew(true)}><Plus size={18}/>{t('إنشاء درس جديد', 'Create new lesson')}</button></div>
         <div className="hero-card"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14}/> DARSANA WORKSPACE</span><h2>{t('كل فكرة تستاهل', 'Every idea deserves')}<br/><em>{t('شرح يليق بيها.', 'a great lesson.')}</em></h2><p>{t('حضّر، اشرح، وتفاعل مع طلابك — من مساحة عمل واحدة.', 'Plan, teach, and engage your students from one simple workspace.')}</p><button className="hero-button" onClick={() => setView('board')}>{t('افتح السبورة الذكية', 'Open smart board')} <ChevronLeft size={16}/></button></div><div className="hero-art"><div className="art-sheet sheet-back"/><div className="art-sheet sheet-front"><div className="sheet-top"><span/><span/><span/></div><div className="sheet-line wide"/><div className="sheet-line"/><div className="sheet-equation">x² + y² = r²</div><div className="sheet-doodle"><span/><i/></div></div><div className="floating-pencil">✎</div><div className="floating-star">✦</div></div></div>
         <div className="section-heading"><div><h3>{t('ابدأ من هنا', 'Quick start')}</h3><p>{t('اختار الأداة اللي محتاجها دلوقتي.', 'Pick the tool you need right now.')}</p></div></div>
