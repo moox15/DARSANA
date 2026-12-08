@@ -64,4 +64,7 @@ After deploying the frontend, update the backend's `CORS_ORIGINS` to its exact p
 - A newly created subscription token is shown to the browser once and stored in local storage. Clearing browser data can lose access; account login/recovery is not implemented yet.
 - This initial manual flow supports Vodafone Cash in Egypt. International payment gateway support is not implemented yet, although all prices are displayed in EGP.
 
-The current frontend enforces the Free vs paid feature boundary for the quiz studio, PDF tools, exports, backups, and lesson recording. Pro currently receives the Plus feature set; the planned AI and advanced classroom tools are not advertised as active features until implemented. For a production commercial launch, add teacher accounts/recovery and server-side authorization to every paid API operation before relying on client-side feature gating alone.
+The current frontend enforces the Free vs paid feature boundary for the quiz studio, PDF tools, exports, and backups; lesson recording is reserved for Pro. Pro currently receives the Plus feature set; the planned AI and advanced classroom tools are not advertised as active features until implemented. For a production commercial launch, add teacher accounts/recovery and server-side authorization to every paid API operation before relying on client-side feature gating alone.
+
+
+Plan feature boundary: lesson recording and microphone controls are Pro-exclusive. Plus includes quiz creation/results and PDF import/export, image export, and backup/restore. Pro remains marked as coming soon in the frontend until its complete feature set is ready.
