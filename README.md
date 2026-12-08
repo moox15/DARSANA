@@ -18,6 +18,19 @@ DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The MV
 - Record the current board page and optional microphone audio locally as WebM.
 - No camera capture and no recording upload or cloud video storage.
 
+## Backend API (shareable quizzes)
+
+A FastAPI service now provides public quiz links and centralized student submissions. See [backend setup](backend/README.md).
+
+```bash
+cd backend
+python -m venv .venv
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. The frontend still uses its local Quiz Studio flow until the API integration step is completed.
+
 ## Run locally
 ```bash
 cd frontend
