@@ -135,6 +135,12 @@ export default function AdminSubscriptionsPage() {
     {loading && <p style={muted}>جاري تحديث البيانات...</p>}
     {tab === 'welcome' && <div style={{ display: 'grid', gap: 12 }}>{welcomeTrials.map(row => <article key={row.id} style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}><div><b>#{row.id} · {row.full_name}</b><p style={muted}>{row.email || '—'} · {date(row.created_at)} · تنتهي التجربة: {date(row.expires_at)}</p><small style={muted}>الحالة: {row.status} · {row.referred_by_id ? 'Referrer #' + row.referred_by_id : 'بدون إحالة'}</small></div>{row.status === 'pending' && <div style={{display:'flex',gap:8}}><button style={{...button,background:'#e9f7ef',color:'#176b3a'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'approve')}><Check size={15}/> تأكيد</button><button style={{...button,color:'#b42318'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'reject')}><X size={15}/> رفض</button></div>}</article>)}{welcomeTrials.length===0 && <div style={panel}>لا توجد حسابات جديدة للمراجعة.</div>}</div>}
     {tab === 'support' && <SupportCenter mode="admin" token={adminToken}/>} 
+    {tab === 'overview' && <div style={{ ...panel, marginBottom: 14, borderColor: '#b9d6c7' }}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div><b>🎁 تفعيل أسبوع مجاني لجميع المدرسين</b><p style={muted}>يعرض نافذة عرض للجميع لمدة 7 أيام من لحظة التفعيل. لا يغيّر الاشتراكات أو تواريخ انتهاء الباقات الحالية.</p></div>
+        <button style={{...button,background:'#176b4d',color:'#fff',border:0}} disabled={loading} onClick={async()=>{if(!window.confirm('تفعيل عرض الأسبوع المجاني لجميع المدرسين الآن؟'))return;setLoading(true);setError('');try{const result=await activateAdminWeeklyTrial(adminToken);setError('تم تفعيل العرض حتى: '+date(result.expires_at));}catch(e){setError(e instanceof Error?e.message:'تعذر تفعيل العرض');}finally{setLoading(false);}}}>تفعيل أسبوع مجاني</button>
+      </div>
+    </div>}
     {tab === 'overview' && <div style={{ ...panel, marginBottom: 14 }}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
         <div><b>رسالة تثبيت التطبيق للمستخدمين</b><p style={muted}>فعّل الرسالة لعرضها داخل حسابات المستخدمين، أو أوقفها في أي وقت.</p></div>
