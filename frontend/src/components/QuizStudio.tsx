@@ -67,7 +67,7 @@ async function removeQuiz(id: string) {
   });
 }
 
-export default function QuizStudio({ english, onBack }: { english: boolean; onBack: () => void }) {
+export default function QuizStudio({ english, onBack, subscriptionToken }: { english: boolean; onBack: () => void; subscriptionToken: string }) {
   const t = (ar: string, en: string) => english ? en : ar;
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
@@ -109,7 +109,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
           const token = tokens[String(meta.server_id)];
           if (!token) return [] as Attempt[];
           const quiz = quizzes.find(item => item.id === localId);
-          const rows: ApiAttempt[] = await getTeacherResults(meta.server_id, token);
+          const rows: ApiAttempt[] = await getTeacherResults(meta.server_id, token, subscriptionToken);
           return rows.map(row => ({ id: 'remote:' + row.id, quizId: localId, quizTitle: quiz?.title || t('اختبار منشور','Published quiz'), subject: quiz?.subject || '', studentName: row.student_name, score: row.score, total: row.total, submittedAt: new Date(row.submitted_at).getTime() }));
         }));
         if (active) setRemoteAttempts(entries.flat().sort((a,b) => b.submittedAt - a.submittedAt));
@@ -118,7 +118,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     };
     void loadRemote();
     return () => { active = false; };
-  }, [resultsMode, quizzes]);
+  }, [resultsMode, quizzes, subscriptionToken]);
 
   const createQuiz = () => { setResultsMode(false); setEditing({ id: makeId(), title: '', subject: '', questions: [{ id: makeId(), prompt: '', options: ['', '', '', ''], answer: 0 }], updatedAt: Date.now() }); };
   const updateQuestion = (id: string, patch: Partial<Question>) => setEditing(q => q ? { ...q, questions: q.questions.map(item => item.id === id ? { ...item, ...patch } : item) } : q);
@@ -180,7 +180,7 @@ export default function QuizStudio({ english, onBack }: { english: boolean; onBa
     }
     setPublishingId(quiz.id);
     try {
-      const created: PublishedQuiz = await publishQuiz({ title: quiz.title, subject: quiz.subject, questions: quiz.questions.map(q => ({ prompt: q.prompt, options: q.options, answer: q.answer })) });
+      const created: PublishedQuiz = await publishQuiz({ title: quiz.title, subject: quiz.subject, questions: quiz.questions.map(q => ({ prompt: q.prompt, options: q.options, answer: q.answer })) }, subscriptionToken);
       const owners = JSON.parse(localStorage.getItem('darsana-owner-tokens') || '{}') as Record<string, string>;
       owners[String(created.id)] = created.manage_token;
       localStorage.setItem('darsana-owner-tokens', JSON.stringify(owners));
