@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
-import { createPaymentRequest, getSubscription, type Plan, type SubscriptionInfo } from '../subscriptionApi';
+import { createPaymentRequest, getSubscription, requestTrial, type Plan, type SubscriptionInfo } from '../subscriptionApi';
 
 const cashNumber = import.meta.env.VITE_VODAFONE_CASH_NUMBER || '';
 
@@ -17,6 +17,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [trialLoading, setTrialLoading] = useState(false);
 
   const refresh = async () => {
     if (!token) return;
@@ -39,10 +40,18 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     finally { setLoading(false); }
   };
 
+  const submitTrial = async () => {
+    setTrialLoading(true); setError(''); setMessage('');
+    try { const result = await requestTrial(token); setMessage(t('تم إرسال طلب التجربة لمدة 5 أيام. سيتم تفعيله بعد موافقة الإدارة.', 'Your 5-day trial request was submitted and awaits admin approval.')); }
+    catch (e) { setError(e instanceof Error ? e.message : t('تعذر إرسال طلب التجربة.','Could not request trial.')); }
+    finally { setTrialLoading(false); }
+  };
+
   const planLabel = (value: Plan) => value === 'pro' ? 'PRO' : value === 'plus' ? 'PLUS' : 'FREE';
   return <section className="page-content subscription-page">
     <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/> DARSANA MEMBERSHIP</div><h1>{t('الاشتراك والباقات','Plans & subscription')}</h1><p>{t('اختار الباقة المناسبة واطلب تفعيلها بعد التحويل.','Choose a plan and request activation after payment.')}</p></div><button className="outline-btn" onClick={onBack}><ArrowRight size={15}/>{t('رجوع','Back')}</button></div>
     <div className="subscription-current"><div><span>{t('باقتك الحالية','Current plan')}</span><strong>{planLabel(info.plan)}</strong><small>{info.expires_at ? t('تنتهي في ','Expires on ') + new Date(info.expires_at).toLocaleDateString(english ? 'en-US' : 'ar-EG') : t('لا يوجد اشتراك مدفوع نشط','No active paid subscription')}</small>{info.pending_request_id && <small className="pending-payment">{t('طلب دفع قيد المراجعة رقم ','Payment request pending #') + info.pending_request_id + ' · ' + info.pending_plan?.toUpperCase()}</small>}</div><button className="outline-btn" onClick={() => { void refresh(); void onRefresh(); }}><RefreshCw size={14}/>{t('تحديث الحالة','Refresh status')}</button></div>
+    <div className="subscription-current" style={{ marginTop: 14 }}><div><strong>{t("فترة تجريبية مجانية","Free trial")}</strong><small>{t("اطلب تجربة Plus لمدة 5 أيام مرة واحدة لكل حساب، بعد موافقة الإدارة.","Request a one-time 5-day Plus trial, subject to admin approval.")}</small></div><button className="outline-btn" type="button" disabled={trialLoading || info.plan !== "free"} onClick={() => void submitTrial()}>{trialLoading ? t("جاري الإرسال...","Submitting...") : t("طلب تجربة 5 أيام","Request 5-day trial")}</button></div>
     <div className="subscription-plans">
       <article className={plan === 'plus' ? 'subscription-plan selected' : 'subscription-plan'} onClick={() => setPlan('plus')}><span className="plan-name">DARSANA PLUS</span><strong>50 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل أدوات التدريس والاختبارات والتقييم.','Teaching, quizzes, PDF tools, exports, and assessment.')}</p><button type="button" className="outline-btn">{t('اختيار Plus','Choose Plus')}</button></article>
       <article className="subscription-plan pro"><span className="plan-name"><Sparkles size={14}/> DARSANA PRO</span><strong>100 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('تسجيل الشرح بالصوت والمايك، بالإضافة إلى المميزات المتقدمة التي ستُضاف لاحقًا.','Lesson recording and microphone access, plus advanced features coming soon.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('pro')}>{t('اختيار Pro','Choose Pro')}</button></article>
