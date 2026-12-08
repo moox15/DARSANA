@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown } from 'lucide-react';
+import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save } from 'lucide-react';
 import { Stage, Layer, Line, Text as KonvaText } from 'react-konva';
 import type Konva from 'konva';
 import { PDFDocument } from 'pdf-lib';
@@ -133,6 +133,35 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
     }, 500);
     return () => window.clearTimeout(timer);
   }, [title, pages, activePageIndex, storageReady]);
+  const saveNow = async (): Promise<boolean> => {
+    if (!storageReady) return false;
+    setSaveStatus('saving');
+    try {
+      await writeLocalLesson(title, pages, activePageIndex);
+      setSaveStatus('saved');
+      return true;
+    } catch (error) {
+      console.error('DARSANA manual save failed:', error);
+      setSaveStatus('error');
+      return false;
+    }
+  };
+  const saveAndBack = async () => {
+    const saved = await saveNow();
+    if (saved) onBack();
+    else alert(t('تعذر حفظ الدرس. لم نغادر السبورة حتى لا تفقد التعديلات.', 'Could not save the lesson. The board remains open to protect your changes.'));
+  };
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveNow();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [title, pages, activePageIndex, storageReady]);
+
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); if (animationRef.current) cancelAnimationFrame(animationRef.current); }, []);
   const formatTime = (n: number) => `${String(Math.floor(n / 3600)).padStart(2,'0')}:${String(Math.floor((n % 3600) / 60)).padStart(2,'0')}:${String(n % 60).padStart(2,'0')}`;
   const startDraw = (e: any) => { if (tool === 'hand' || tool === 'text') return; snapshot(); const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setDrawing(true); updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: tool === 'highlighter' ? 18 : tool === 'eraser' ? 24 : 3 }]); };
@@ -292,7 +321,7 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
   const colors = ['#183f37','#263b80','#d97706','#be3455','#20252b'];
 
   return <section className="board-page">
-    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={onBack}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device')} · {saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable')}</span></div></div><div className="board-actions"><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className="board-action" onClick={exportLessonBackup}><Download size={16}/><span>{t('نسخة احتياطية', 'Backup')}</span></button><button className="board-action" onClick={() => backupRef.current?.click()}><FileUp size={16}/><span>{t('استيراد نسخة', 'Restore backup')}</span></button><input ref={backupRef} type="file" accept="application/json,.json" hidden onChange={e => importLessonBackup(e.target.files?.[0])}/><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
+    <div className="board-heading"><div className="board-title"><button className="back-btn" onClick={() => void saveAndBack()} title={t("حفظ والعودة","Save and go back")}><ChevronRight size={18}/></button><div><h1>{title}</h1><span>{t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device')} · {saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable')}</span></div></div><div className="board-actions"><button className="board-action" onClick={() => void saveNow()} disabled={!storageReady || saveStatus === "saving"} title={t("حفظ الآن (Ctrl+S)","Save now (Ctrl+S)")}><Save size={16}/><span>{t("حفظ الآن","Save now")}</span></button><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className="board-action" onClick={exportLessonBackup}><Download size={16}/><span>{t('نسخة احتياطية', 'Backup')}</span></button><button className="board-action" onClick={() => backupRef.current?.click()}><FileUp size={16}/><span>{t('استيراد نسخة', 'Restore backup')}</span></button><input ref={backupRef} type="file" accept="application/json,.json" hidden onChange={e => importLessonBackup(e.target.files?.[0])}/><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => setMicEnabled(v => !v)} disabled={recording} title={t('تشغيل أو إيقاف المايك قبل التسجيل', 'Toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></div></div>
     {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
     {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
     <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => setTool('pen')}><Pen/></button><button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => setTool('highlighter')}><Highlighter/></button><button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => setTool('eraser')}><Eraser/></button><button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => setTool('hand')}><Hand/></button></div><div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></div>
