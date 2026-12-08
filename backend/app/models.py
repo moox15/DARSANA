@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -51,8 +51,22 @@ class SubscriptionAccount(Base):
     active_plan: Mapped[str] = mapped_column(String(16), default="free", nullable=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     trial_used: Mapped[bool] = mapped_column(default=False, nullable=False)
+    referral_code: Mapped[str | None] = mapped_column(String(16), unique=True, index=True, nullable=True)
+    referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="SET NULL"), nullable=True, index=True)
+    welcome_trial_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     payment_requests: Mapped[list["PaymentRequest"]] = relationship(back_populates="account", cascade="all, delete-orphan")
+
+
+class ReferralReward(Base):
+    __tablename__ = "referral_rewards"
+    __table_args__ = (UniqueConstraint("referrer_id", "milestone", name="uq_referral_reward_milestone"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    referrer_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    milestone: Mapped[int] = mapped_column(Integer, nullable=False)
+    rewarded_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
 class PaymentRequest(Base):
