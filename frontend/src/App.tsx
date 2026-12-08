@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronLeft, CircleHelp, Clock3, FilePlus2, FolderOpen, GraduationCap, Home, Languages, LayoutDashboard, Menu, Plus, Settings, Sparkles, WandSparkles, X, Trash2, CalendarDays, FileText, RefreshCw } from 'lucide-react';
+import { BookOpen, ChevronLeft, CircleHelp, Clock3, FilePlus2, FolderOpen, GraduationCap, Home, Languages, LayoutDashboard, Menu, Plus, Settings, Sparkles, WandSparkles, X, Trash2, CalendarDays, FileText, RefreshCw, Search, Pencil } from 'lucide-react';
 import Whiteboard from './components/Whiteboard';
 
 type View = 'home' | 'board' | 'library';
@@ -24,6 +24,38 @@ async function getLocalLessons(): Promise<LocalLesson[]> {
   });
 }
 
+async function renameLocalLesson(id: string, nextTitle: string): Promise<void> {
+  const title = nextTitle.trim();
+  if (!title) throw new Error('Lesson name cannot be empty');
+  const nextId = 'lesson:' + title;
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = window.indexedDB.open('darsana-local', 1);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open local lessons'));
+  });
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('lessons', 'readwrite');
+    const store = tx.objectStore('lessons');
+    const get = store.get(id);
+    get.onsuccess = () => {
+      const current = get.result as LocalLesson | undefined;
+      if (!current) { tx.abort(); reject(new Error('Lesson not found')); return; }
+      if (nextId !== id) {
+        const collision = store.getKey(nextId);
+        collision.onsuccess = () => {
+          if (collision.result !== undefined) { tx.abort(); reject(new Error('A lesson with this name already exists')); return; }
+          store.put({ ...current, id: nextId, updatedAt: Date.now() });
+          store.delete(id);
+        };
+        collision.onerror = () => { tx.abort(); reject(collision.error || new Error('Could not check lesson name')); };
+      }
+    };
+    get.onerror = () => { tx.abort(); reject(get.error || new Error('Could not read lesson')); };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('Could not rename local lesson'));
+    tx.onabort = () => reject(tx.error || new Error('Lesson rename was interrupted'));
+  });
+}
 async function deleteLocalLesson(id: string): Promise<void> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = window.indexedDB.open('darsana-local', 1);
@@ -48,6 +80,8 @@ export default function App() {
   const [english, setEnglish] = useState(false);
   const [lessonName, setLessonName] = useState('درس جديد');
   const [showNew, setShowNew] = useState(false);
+  const [lessonSearch, setLessonSearch] = useState('');
+  const [lessonSort, setLessonSort] = useState<'updated-desc' | 'updated-asc' | 'name-asc' | 'name-desc'>('updated-desc');
   const t = (ar: string, en: string) => english ? en : ar;
   const refreshLessons = async () => {
     setLibraryLoading(true);
@@ -83,6 +117,21 @@ export default function App() {
     setShowNew(false);
     setView('board');
   };
+  const renameLesson = async (id: string) => {
+    const currentName = id.replace(/^lesson:/, '');
+    const nextName = window.prompt(t('اكتب الاسم الجديد للدرس:', 'Enter a new lesson name:'), currentName);
+    if (nextName === null || !nextName.trim() || nextName.trim() === currentName) return;
+    try { await renameLocalLesson(id, nextName); await refreshLessons(); }
+    catch (error) { console.error('Could not rename local lesson:', error); alert(t('الاسم مستخدم بالفعل أو تعذر تغيير الاسم.', 'That name is already in use or the lesson could not be renamed.')); }
+  };
+  const visibleLessons = useMemo(() => {
+    const query = lessonSearch.trim().toLocaleLowerCase();
+    return localLessons.filter(lesson => lesson.id.replace(/^lesson:/, '').toLocaleLowerCase().includes(query)).sort((a, b) => {
+      if (lessonSort === 'name-asc') return a.id.localeCompare(b.id);
+      if (lessonSort === 'name-desc') return b.id.localeCompare(a.id);
+      return lessonSort === 'updated-asc' ? a.updatedAt - b.updatedAt : b.updatedAt - a.updatedAt;
+    });
+  }, [localLessons, lessonSearch, lessonSort]);
   const removeLesson = async (id: string) => {
     const name = id.replace(/^lesson:/, '');
     if (!window.confirm(t(`تحذف درس "${name}" من هذا الجهاز؟`, `Delete "${name}" from this device?`))) return;
@@ -128,8 +177,20 @@ export default function App() {
         <footer className="footer-note"><GraduationCap size={16}/> {t('درسنا — كل أدوات المدرس، في مكان واحد.', 'Darsana — every teaching tool, in one place.')}</footer>
       </section> : view === 'library' ? <section className="page-content library-page">
         <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>{t('مساحة دروسك المحلية', 'YOUR LOCAL WORKSPACE')}</div><h1>{t('دروسي', 'My lessons')}</h1><p>{t('كل الدروس دي محفوظة على جهازك ومتاحة من نفس المتصفح.', 'These lessons are stored on this device and available in this browser.')}</p></div><button className="primary-btn" onClick={() => setShowNew(true)}><Plus size={18}/>{t('درس جديد','New lesson')}</button></div>
-        <div className="library-toolbar"><span><FolderOpen size={16}/> {localLessons.length} {t('درس محفوظ','saved lessons')}</span><button className="outline-btn" onClick={() => void refreshLessons()}><RefreshCw size={14}/>{t('تحديث','Refresh')}</button></div>
-        {libraryLoading ? <div className="empty-state"><RefreshCw size={22}/><b>{t('جاري تحميل الدروس...', 'Loading lessons...')}</b></div> : libraryError ? <div className="empty-state"><b>{t('تعذر الوصول للتخزين المحلي.', 'Local storage could not be accessed.')}</b><button className="outline-btn" onClick={() => void refreshLessons()}>{t('حاول مرة أخرى','Try again')}</button></div> : localLessons.length === 0 ? <div className="empty-state"><div className="empty-illustration"><BookOpen size={27}/></div><b>{t('مكتبتك لسه فاضية','Your library is empty')}</b><p>{t('أنشئ درس أو استورد نسخة احتياطية من داخل السبورة.', 'Create a lesson or restore a backup from the whiteboard.')}</p><button className="outline-btn" onClick={() => setShowNew(true)}><Plus size={16}/>{t('إنشاء درس','Create lesson')}</button></div> : <div className="lesson-grid">{localLessons.map(lesson => <article className="lesson-card" key={lesson.id}><div className="lesson-card-top"><div className="lesson-card-icon"><BookOpen size={19}/></div><button className="lesson-delete" onClick={() => void removeLesson(lesson.id)} title={t('حذف الدرس','Delete lesson')}><Trash2 size={15}/></button></div><b>{lesson.id.replace(/^lesson:/, '')}</b><span><FileText size={13}/> {lesson.pages.length} {t('صفحة','pages')}</span><small><CalendarDays size={12}/> {new Date(lesson.updatedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small><button className="lesson-open" onClick={() => openLesson(lesson.id)}>{t('فتح الدرس','Open lesson')} <ChevronLeft size={14}/></button></article>)}</div>}
+        <div className="library-toolbar">
+          <span><FolderOpen size={16}/> {localLessons.length} {t('درس محفوظ','saved lessons')}</span>
+          <div className="library-controls">
+            <label className="library-search"><Search size={15}/><input value={lessonSearch} onChange={e => setLessonSearch(e.target.value)} placeholder={t('ابحث باسم الدرس...', 'Search lessons...')}/></label>
+            <select className="library-sort" value={lessonSort} onChange={e => setLessonSort(e.target.value as typeof lessonSort)} aria-label={t('ترتيب الدروس','Sort lessons')}>
+              <option value="updated-desc">{t('الأحدث أولاً','Newest first')}</option>
+              <option value="updated-asc">{t('الأقدم أولاً','Oldest first')}</option>
+              <option value="name-asc">{t('الاسم: أ - ي','Name: A - Z')}</option>
+              <option value="name-desc">{t('الاسم: ي - أ','Name: Z - A')}</option>
+            </select>
+            <button className="outline-btn" onClick={() => void refreshLessons()}><RefreshCw size={14}/>{t('تحديث','Refresh')}</button>
+          </div>
+        </div>
+        {libraryLoading ? <div className="empty-state"><RefreshCw size={22}/><b>{t('جاري تحميل الدروس...', 'Loading lessons...')}</b></div> : libraryError ? <div className="empty-state"><b>{t('تعذر الوصول للتخزين المحلي.', 'Local storage could not be accessed.')}</b><button className="outline-btn" onClick={() => void refreshLessons()}>{t('حاول مرة أخرى','Try again')}</button></div> : localLessons.length === 0 ? <div className="empty-state"><div className="empty-illustration"><BookOpen size={27}/></div><b>{t('مكتبتك لسه فاضية','Your library is empty')}</b><p>{t('أنشئ درس أو استورد نسخة احتياطية من داخل السبورة.', 'Create a lesson or restore a backup from the whiteboard.')}</p><button className="outline-btn" onClick={() => setShowNew(true)}><Plus size={16}/>{t('إنشاء درس','Create lesson')}</button></div> : <div className="lesson-grid">{visibleLessons.map(lesson => <article className="lesson-card" key={lesson.id}><div className="lesson-card-top"><div className="lesson-card-icon"><BookOpen size={19}/></div><div className="lesson-card-tools"><button className="lesson-rename" onClick={() => void renameLesson(lesson.id)} title={t('إعادة تسمية الدرس','Rename lesson')}><Pencil size={14}/></button><button className="lesson-delete" onClick={() => void removeLesson(lesson.id)} title={t('حذف الدرس','Delete lesson')}><Trash2 size={15}/></button></div></div><b>{lesson.id.replace(/^lesson:/, '')}</b><span><FileText size={13}/> {lesson.pages.length} {t('صفحة','pages')}</span><small><CalendarDays size={12}/> {new Date(lesson.updatedAt).toLocaleString(english ? 'en-US' : 'ar-EG')}</small><button className="lesson-open" onClick={() => openLesson(lesson.id)}>{t('فتح الدرس','Open lesson')} <ChevronLeft size={14}/></button></article>)}</div>}
         <div className="local-privacy-note">{t('ملاحظة: حذف بيانات المتصفح قد يؤدي إلى فقدان الدروس. استخدم النسخة الاحتياطية للاحتفاظ بنسخة خارج المتصفح.', 'Note: Clearing browser data may remove lessons. Use lesson backups to keep a copy outside the browser.')}</div>
       </section> : <Whiteboard title={lessonName} onBack={() => setView('home')} english={english}/>}
     </main>
