@@ -64,7 +64,7 @@ def test_public_quiz_hides_answer_and_attempt_is_saved(monkeypatch):
 
     results = client.get(
         f"/api/teacher/quizzes/{quiz['id']}/results",
-        headers={"Authorization": f"Bearer {quiz['manage_token']}"},
+        headers={"Authorization": f"Bearer {quiz['manage_token']}", "X-Subscription-Token": subscription_token},
     )
     assert results.status_code == 200
     assert results.json()[0]["student_name"] == "Student One"
