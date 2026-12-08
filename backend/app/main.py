@@ -61,14 +61,14 @@ def create_app() -> FastAPI:
             with engine.begin() as connection:
                 for name, kind in additions.items():
                     if name not in cols:
-                        connection.execute(text(f"ALTER TABLE subscription_accounts ADD COLUMN {name} {kind}"))
+                        connection.execute(text(f"ALTER TABLE subscription_accounts ADD COLUMN IF NOT EXISTS {name} {kind}"))
                 connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_email ON subscription_accounts (email)"))
                 connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ux_subscription_accounts_google_sub ON subscription_accounts (google_sub)"))
         if "quizzes" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("quizzes")}
             if "account_id" not in cols:
                 with engine.begin() as connection:
-                    connection.execute(text("ALTER TABLE quizzes ADD COLUMN account_id INTEGER"))
+                    connection.execute(text("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS account_id INTEGER"))
         # Backfill support chat fields for existing deployments.
         inspector = inspect(engine)
         with engine.begin() as connection:
@@ -83,12 +83,12 @@ def create_app() -> FastAPI:
                     "rating_comment": "VARCHAR(1000) NOT NULL DEFAULT ''",
                 }
                 for name, kind in additions.items():
-                    if name not in cols: connection.execute(text(f"ALTER TABLE support_conversations ADD COLUMN {name} {kind}"))
+                    if name not in cols: connection.execute(text(f"ALTER TABLE support_conversations ADD COLUMN IF NOT EXISTS {name} {kind}"))
             if "support_messages" in inspector.get_table_names():
                 cols = {item["name"] for item in inspector.get_columns("support_messages")}
                 additions = {"attachment_data": "TEXT", "attachment_name": "VARCHAR(255)", "attachment_type": "VARCHAR(100)"}
                 for name, kind in additions.items():
-                    if name not in cols: connection.execute(text(f"ALTER TABLE support_messages ADD COLUMN {name} {kind}"))
+                    if name not in cols: connection.execute(text(f"ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS {name} {kind}"))
         yield
 
     app = FastAPI(title="DARSANA API", version="0.2.0", lifespan=lifespan)
