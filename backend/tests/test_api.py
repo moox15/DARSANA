@@ -249,7 +249,8 @@ def test_invalid_referral_code_is_rejected():
 
 
 
-def test_five_day_trial_request_is_one_time_even_after_rejection():
+def test_five_day_trial_request_is_one_time_even_after_rejection(monkeypatch):
+    monkeypatch.setenv('DARSANA_ADMIN_KEY', 'test-admin-secret')
     client = build_client()
     account = client.post("/api/auth/register", json={
         "full_name": "Legacy Teacher", "email": "legacy-trial@example.com", "password": "StrongPass123",
@@ -258,6 +259,8 @@ def test_five_day_trial_request_is_one_time_even_after_rejection():
     with Session(client.test_engine) as db:
         row = db.query(SubscriptionAccount).filter_by(email="legacy-trial@example.com").one()
         row.trial_used = False
+        row.active_plan = 'free'
+        row.expires_at = None
         db.commit()
 
     headers = {"Authorization": f"Bearer {account['access_token']}"}
@@ -280,7 +283,8 @@ def test_five_day_trial_request_is_one_time_even_after_rejection():
     assert after_rejection.status_code == 409
 
 
-def test_five_day_trial_request_expires_from_admin_review_after_five_days():
+def test_five_day_trial_request_expires_from_admin_review_after_five_days(monkeypatch):
+    monkeypatch.setenv('DARSANA_ADMIN_KEY', 'test-admin-secret')
     client = build_client()
     account = client.post("/api/auth/register", json={
         "full_name": "Old Trial Teacher", "email": "old-trial@example.com", "password": "StrongPass123",
@@ -288,6 +292,8 @@ def test_five_day_trial_request_expires_from_admin_review_after_five_days():
     with Session(client.test_engine) as db:
         row = db.query(SubscriptionAccount).filter_by(email="old-trial@example.com").one()
         row.trial_used = False
+        row.active_plan = 'free'
+        row.expires_at = None
         db.add(TrialRequest(account_id=row.id, created_at=datetime.now(timezone.utc) - timedelta(days=6)))
         db.commit()
 
