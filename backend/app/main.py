@@ -222,7 +222,10 @@ def create_app() -> FastAPI:
         rewards = db.scalars(select(ReferralReward).where(ReferralReward.referrer_id == account.id).order_by(ReferralReward.milestone)).all()
         base_url = os.getenv("FRONTEND_URL", "https://darsana-orpin.vercel.app").rstrip("/")
         return {"referral_code": account.referral_code, "referral_link": f"{base_url}/?ref={account.referral_code}",
-                "qualified_referrals": count, "next_reward_at": (len(rewards) + 1) * 10,
+                "qualified_referrals": count,
+                "pending_referrals": db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == account.id, SubscriptionAccount.welcome_trial_review_status == "pending")) or 0,
+                "total_referrals": db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == account.id)) or 0,
+                "next_reward_at": (len(rewards) + 1) * 10,
                 "rewards": [{"milestone": r.milestone, "days": r.rewarded_days, "created_at": r.created_at} for r in rewards]}
 
     @app.get("/api/subscriptions/me", response_model=SubscriptionStatus)
@@ -250,6 +253,7 @@ def create_app() -> FastAPI:
             trial_request_created_at=trial_request.created_at if trial_request else None,
             trial_request_expires_at=(as_utc(trial_request.created_at) + timedelta(days=5)) if trial_request else None,
             trial_used=account.trial_used,
+            welcome_trial_review_status=account.welcome_trial_review_status if account.welcome_trial_expires_at else None,
         )
 
     @app.post("/api/admin/login", response_model=AdminLoginResponse)
