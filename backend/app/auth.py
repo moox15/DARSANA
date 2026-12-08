@@ -9,11 +9,11 @@ from email.message import EmailMessage
 from fastapi import APIRouter, Depends, Header, HTTPException
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import SubscriptionAccount
+from .models import SubscriptionAccount, ReferralReward
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -63,6 +63,8 @@ def session_response(account: SubscriptionAccount, db: Session) -> AuthResponse:
         access_token=token, id=account.id, full_name=account.full_name,
         email=account.email or "", plan=current_plan_for_auth(account),
         expires_at=account.expires_at,
+        welcome_trial_expires_at=account.welcome_trial_expires_at,
+        referral_code=account.referral_code,
     )
 
 
@@ -92,12 +94,35 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
     if db.scalar(select(SubscriptionAccount).where(SubscriptionAccount.email == email)):
         raise HTTPException(status_code=409, detail="البريد الإلكتروني مسجل بالفعل")
+    referrer = None
+    supplied_code = (payload.referral_code or "").strip().upper()
+    if supplied_code:
+        referrer = db.scalar(select(SubscriptionAccount).where(SubscriptionAccount.referral_code == supplied_code))
+        if referrer is None:
+            raise HTTPException(status_code=400, detail="كود الدعوة غير صالح")
+    now = utc_now()
+    code = secrets.token_hex(5).upper()
+    while db.scalar(select(SubscriptionAccount.id).where(SubscriptionAccount.referral_code == code)) is not None:
+        code = secrets.token_hex(5).upper()
     account = SubscriptionAccount(
         access_token_hash=token_hash(secrets.token_urlsafe(48)),
         full_name=payload.full_name.strip(), email=email,
         password_hash=hash_password(payload.password), phone="",
+        referral_code=code, referred_by_id=referrer.id if referrer else None,
+        active_plan="pro", expires_at=now + timedelta(days=7),
+        welcome_trial_expires_at=now + timedelta(days=7), trial_used=True,
     )
     db.add(account)
+    db.flush()
+    if referrer:
+        count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == referrer.id)) or 0
+        rewards = db.scalar(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_id == referrer.id)) or 0
+        milestone = (rewards + 1) * 10
+        if count >= milestone:
+            base = as_utc(referrer.expires_at) if referrer.expires_at and as_utc(referrer.expires_at) > now else now
+            referrer.active_plan = "pro"
+            referrer.expires_at = base + timedelta(days=30)
+            db.add(ReferralReward(referrer_id=referrer.id, milestone=milestone, rewarded_days=30))
     db.commit()
     db.refresh(account)
     return session_response(account, db)
@@ -129,12 +154,34 @@ def google_login(payload: GoogleLoginInput, db: Session = Depends(get_db)):
     if account is None:
         account = db.scalar(select(SubscriptionAccount).where(SubscriptionAccount.email == email))
     if account is None:
+        referrer = None
+        supplied_code = (payload.referral_code or "").strip().upper()
+        if supplied_code:
+            referrer = db.scalar(select(SubscriptionAccount).where(SubscriptionAccount.referral_code == supplied_code))
+            if referrer is None:
+                raise HTTPException(status_code=400, detail="كود الدعوة غير صالح")
+        now = utc_now()
+        code = secrets.token_hex(5).upper()
+        while db.scalar(select(SubscriptionAccount.id).where(SubscriptionAccount.referral_code == code)) is not None:
+            code = secrets.token_hex(5).upper()
         account = SubscriptionAccount(
             access_token_hash=token_hash(secrets.token_urlsafe(48)),
             full_name=str(claims.get("name") or email.split("@")[0])[:120],
-            email=email, google_sub=google_sub, phone="",
+            email=email, google_sub=google_sub, phone="", referral_code=code,
+            referred_by_id=referrer.id if referrer else None, active_plan="pro",
+            expires_at=now + timedelta(days=7), welcome_trial_expires_at=now + timedelta(days=7), trial_used=True,
         )
         db.add(account)
+        db.flush()
+        if referrer:
+            count = db.scalar(select(func.count(SubscriptionAccount.id)).where(SubscriptionAccount.referred_by_id == referrer.id)) or 0
+            rewards = db.scalar(select(func.count(ReferralReward.id)).where(ReferralReward.referrer_id == referrer.id)) or 0
+            milestone = (rewards + 1) * 10
+            if count >= milestone:
+                base = as_utc(referrer.expires_at) if referrer.expires_at and as_utc(referrer.expires_at) > now else now
+                referrer.active_plan = "pro"
+                referrer.expires_at = base + timedelta(days=30)
+                db.add(ReferralReward(referrer_id=referrer.id, milestone=milestone, rewarded_days=30))
     else:
         account.google_sub = google_sub
         account.email = email
