@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost
 from .auth import router as auth_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
