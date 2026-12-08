@@ -160,7 +160,16 @@ def create_app() -> FastAPI:
         account = require_account(authorization, db)
         plan = current_plan(account)
         state = "active" if plan != "free" else "free"
-        return SubscriptionStatus(plan=plan, status=state, expires_at=account.expires_at if plan != "free" else None)
+        pending = db.scalar(select(PaymentRequest).where(
+            PaymentRequest.account_id == account.id,
+            PaymentRequest.status == "pending",
+        ).order_by(PaymentRequest.created_at.desc()))
+        return SubscriptionStatus(
+            plan=plan, status=state,
+            expires_at=account.expires_at if plan != "free" else None,
+            pending_request_id=pending.id if pending else None,
+            pending_plan=pending.plan if pending else None,
+        )
 
     @app.get("/api/admin/payment-requests", response_model=list[AdminPaymentRequest])
     def list_payment_requests(
