@@ -23,11 +23,11 @@ API docs: http://127.0.0.1:8000/docs
 
 ## Quiz flow
 
-1. Teacher creates a quiz with `POST /api/quizzes`.
+1. An active Plus/Pro teacher creates a quiz with `POST /api/quizzes`, sending `X-Subscription-Token: <subscription_access_token>`.
 2. The response includes `share_url_path` and a one-time `manage_token`. Save the token securely; it cannot be recovered.
 3. Students load `GET /api/public/quizzes/{share_code}`. Correct answers are never returned.
 4. Students submit `POST /api/public/quizzes/{share_code}/attempts`.
-5. Teacher reads `GET /api/teacher/quizzes/{quiz_id}/results` with `Authorization: Bearer <manage_token>`.
+5. Teacher reads `GET /api/teacher/quizzes/{quiz_id}/results` with both `Authorization: Bearer <manage_token>` and `X-Subscription-Token: <subscription_access_token>`; results access ends when the subscription expires.
 
 The owner token is stored only as a SHA-256 hash. This MVP does not yet provide teacher accounts, password reset, rate limiting, quiz editing/deletion, or anti-cheat controls. Use HTTPS and a managed PostgreSQL database before production.
 
