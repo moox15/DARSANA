@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save } from 'lucide-react';
-import { Stage, Layer, Line, Text as KonvaText, Rect, Circle, Star, Arrow, Transformer } from 'react-konva';
+import { Download, Eraser, FileUp, Hand, Mic, Pen, Play, Square, Trash2, Undo2, Redo2, X, ChevronLeft, ChevronRight, Plus, Highlighter, Pause, MicOff, FileDown, Save, StickyNote, Shapes, LayoutTemplate, Type } from 'lucide-react';
+import { Stage, Layer, Line, Text as KonvaText, Rect, Circle, Star, Arrow, Transformer, Group, Ellipse, RegularPolygon } from 'react-konva';
 import type Konva from 'konva';
 import type { Plan } from '../subscriptionApi';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
-type DrawItem = { tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; id: number; shape?: 'rect' | 'circle' | 'star' | 'arrow'; emoji?: boolean; rotation?: number; scaleX?: number; scaleY?: number };
+type DrawItem = { tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; id: number; shape?: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval'; emoji?: boolean; rotation?: number; scaleX?: number; scaleY?: number };
 type BoardPage = { id: number; items: DrawItem[]; background?: string };
 
 type StoredLesson = { id: string; pages: BoardPage[]; activePageIndex: number; updatedAt: number };
@@ -75,6 +75,8 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const [redo, setRedo] = useState<DrawItem[][]>([]);
   const [drawing, setDrawing] = useState(false);
   const [stickerPanel, setStickerPanel] = useState(false);
+  const [shapePanel, setShapePanel] = useState(false);
+  const [templatePanel, setTemplatePanel] = useState(false);
   const [recording, setRecording] = useState(false);
   const [paused, setPaused] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -188,6 +190,39 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     snapshot();
     const x = stageWidth / 2 - 55, y = stageHeight / 2 - 35;
     updateItems(old => [...old, { id: Date.now(), tool: 'shape', shape, x, y, color, width: 4, points: shape === 'arrow' ? [x, y + 35, x + 110, y + 35] : undefined }]);
+  };
+  const addStickyNote = () => {
+    if (!requireAccount()) return;
+    snapshot();
+    updateItems(old => [...old, { id: Date.now(), tool: 'sticky', text: t('اكتب ملاحظتك هنا', 'Write your note'), x: stageWidth / 2 - 85, y: stageHeight / 2 - 55, color: '#fff2a8', width: 1 }]);
+    setTool('hand');
+  };
+  const addTextItem = () => {
+    if (!requireAccount()) return;
+    const value = window.prompt(t('اكتب النص الذي تريد إضافته', 'Enter the text to add'));
+    if (!value?.trim()) return;
+    snapshot();
+    updateItems(old => [...old, { id: Date.now(), tool: 'text', text: value.trim(), x: stageWidth / 2 - 60, y: stageHeight / 2 - 12, color, width: 22 }]);
+    setTool('hand');
+  };
+  const addTemplate = (kind: 'brainwriting' | 'retrospective' | 'icebreaker') => {
+    if (!requireAccount()) return;
+    snapshot();
+    const palette = ['#fff2a8','#f9c7b8','#d8c8ff','#bde3ff','#c8efcf','#ffd9a8'];
+    const labels = kind === 'brainwriting'
+      ? ['الفكرة 1','الفكرة 2','الفكرة 3','الفكرة 4','الفكرة 5','الفكرة 6']
+      : kind === 'retrospective'
+      ? ['ما الذي سار جيدًا؟','ما الذي لم ينجح؟','ما الذي سنحسّنه؟','أفكار جديدة']
+      : ['تعرّف علينا','شيء أحبه','هدفي اليوم','سؤال للفريق'];
+    const cols = kind === 'brainwriting' ? 3 : 2;
+    const next = labels.map((label, index) => ({
+      id: Date.now() + index, tool: 'sticky', text: label,
+      x: 90 + (index % cols) * 190, y: 90 + Math.floor(index / cols) * 145,
+      color: palette[index % palette.length], width: 1
+    } as DrawItem));
+    updateItems(old => [...old, ...next]);
+    setTemplatePanel(false);
+    setTool('hand');
   };
   const addSticker = (emoji: string) => {
     if (!requireAccount()) return;
@@ -369,7 +404,18 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     <div className="board-heading"><div className="board-title">{!guestMode && <button className="back-btn" onClick={() => void saveAndBack()} title={t("حفظ والعودة","Save and go back")}><ChevronRight size={18}/></button>}<div><h1>{title}</h1><span>{guestMode ? t('اكتب وارسم مجانًا — القلم والممحاة متاحان', 'Write and draw for free — pen and eraser are available') : t('حفظ تلقائي على هذا الجهاز', 'Autosaved on this device') + ' · ' + (saveStatus === 'loading' ? t('جاري استعادة الدرس...', 'Restoring lesson...') : saveStatus === 'saving' ? t('جاري الحفظ...', 'Saving...') : saveStatus === 'saved' ? t('تم الحفظ', 'Saved') : saveStatus === 'error' ? t('تعذر الحفظ — تحقق من مساحة المتصفح', 'Save failed — check browser storage') : t('التخزين المحلي غير متاح', 'Local storage unavailable'))}</span></div></div><div className="board-actions">{guestMode ? <button className="primary-btn" onClick={() => onLogin?.()}>{t('سجّل دخول لفتح باقي الأدوات','Sign in to unlock all tools')}</button> : <><button className="board-action" onClick={() => void saveNow()} disabled={!storageReady || saveStatus === "saving"} title={t("حفظ الآن (Ctrl+S)","Save now (Ctrl+S)")}><Save size={16}/><span>{t("حفظ الآن","Save now")}</span></button><button className="board-action" onClick={saveImage}><Download size={16}/><span>{t('تصدير الصفحة كصورة', 'Export page image')}</span></button><button className="board-action" onClick={exportPdf}><FileDown size={16}/><span>{t('تصدير الدرس PDF', 'Export lesson PDF')}</span></button><button className="board-action" onClick={exportLessonBackup}><Download size={16}/><span>{t('نسخة احتياطية', 'Backup')}</span></button><button className="board-action" onClick={() => { if (requirePlus()) backupRef.current?.click(); }}><FileUp size={16}/><span>{t('استيراد نسخة', 'Restore backup')}</span></button><input ref={backupRef} type="file" accept="application/json,.json" hidden onChange={e => importLessonBackup(e.target.files?.[0])}/><button className={`board-action ${micEnabled ? 'selected' : ''}`} onClick={() => { if (requirePro()) setMicEnabled(v => !v); }} disabled={recording} title={t('ميزة Pro فقط: تشغيل أو إيقاف المايك قبل التسجيل', 'Pro only: toggle microphone before recording')}>{micEnabled ? <Mic size={16}/> : <MicOff size={16}/>}<span>{micEnabled ? t('المايك يعمل', 'Mic on') : t('المايك مغلق', 'Mic off')}</span></button><button className={`record-btn ${recording ? 'recording' : ''}`} onClick={recording ? stopRecording : startRecording}>{recording ? <Square size={14} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}{recording ? t('إيقاف التسجيل', 'Stop recording') : t('تسجيل الشرح', 'Record lesson')}</button></>}</div></div>
     {recording && <div className="recording-strip"><span className="rec-pulse"/><b>{paused ? t('التسجيل متوقف مؤقتًا', 'Recording paused') : t('جاري تسجيل الشرح', 'Recording in progress')}</b><strong>{formatTime(elapsed)}</strong><button onClick={togglePause}>{paused ? <Play size={15}/> : <Pause size={15}/>} {paused ? t('استكمال', 'Resume') : t('إيقاف مؤقت', 'Pause')}</button><button onClick={stopRecording}><Square size={13}/>{t('إنهاء وحفظ', 'Finish & save')}</button></div>}
     {recordMessage && <div className="success-message">{recordMessage}<button onClick={() => setRecordMessage('')}><X size={14}/></button></div>}
-    <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => { setSelectedItemId(null); setTool('pen'); }}><Pen/></button>{!guestMode && <button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => { setSelectedItemId(null); setTool('highlighter'); }}><Highlighter/></button>}<button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => { setSelectedItemId(null); setTool('eraser'); }}><Eraser/></button>{!guestMode && <button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => { setSelectedItemId(null); setTool('hand'); }}><Hand/></button>}</div>{!guestMode && <><div className="toolbar-divider"/><div className="tool-group board-shape-tools"><button title={t('مستطيل','Rectangle')} onClick={() => addBoardShape('rect')}>▭</button><button title={t('دائرة','Circle')} onClick={() => addBoardShape('circle')}>◯</button><button title={t('نجمة','Star')} onClick={() => addBoardShape('star')}>☆</button><button title={t('سهم','Arrow')} onClick={() => addBoardShape('arrow')}>➜</button><button title={t('ملصقات وإيموجي','Stickers & emoji')} onClick={() => setStickerPanel(v => !v)}>😀</button></div>{stickerPanel && <div className="board-sticker-picker">{['😀','😂','😍','🤔','👏','👍','❤️','⭐','🔥','🎯','💡','📌','🚀','🌈','🎉','❗'].map(emoji => <button key={emoji} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div>}<div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => { if (requirePlus()) fileRef.current?.click(); }}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></>}</div>
+    <div className="board-toolbar"><div className="tool-group"><button className={tool === 'pen' ? 'selected' : ''} title={t('قلم','Pen')} onClick={() => { setSelectedItemId(null); setTool('pen'); }}><Pen/></button>{!guestMode && <button className={tool === 'highlighter' ? 'selected' : ''} title={t('هايلايتر','Highlighter')} onClick={() => { setSelectedItemId(null); setTool('highlighter'); }}><Highlighter/></button>}<button className={tool === 'eraser' ? 'selected' : ''} title={t('ممحاة','Eraser')} onClick={() => { setSelectedItemId(null); setTool('eraser'); }}><Eraser/></button>{!guestMode && <button className={tool === 'hand' ? 'selected' : ''} title={t('تحريك','Move')} onClick={() => { setSelectedItemId(null); setTool('hand'); }}><Hand/></button>}</div>{!guestMode && <><div className="toolbar-divider"/><div className="tool-group board-shape-tools"><button title={t('الأشكال','Shapes')} className={shapePanel ? 'selected' : ''} onClick={() => { setShapePanel(v => !v); setStickerPanel(false); }}><Shapes/></button><button title={t('ملاحظة لاصقة','Sticky note')} onClick={addStickyNote}><StickyNote/></button><button title={t('إضافة نص','Add text')} onClick={addTextItem}><Type/></button><button title={t('القوالب','Templates')} className={templatePanel ? 'selected' : ''} onClick={() => { setTemplatePanel(v => !v); setShapePanel(false); }}><LayoutTemplate/></button><button title={t('ملصقات وإيموجي','Stickers & emoji')} onClick={() => setStickerPanel(v => !v)}>😀</button></div>{stickerPanel && <div className="board-sticker-picker">{['😀','😂','😍','🤔','👏','👍','❤️','⭐','🔥','🎯','💡','📌','🚀','🌈','🎉','❗'].map(emoji => <button key={emoji} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div>}<div className="toolbar-divider"/><div className="color-picker">{colors.map(c => <button key={c} className={color === c ? 'color-active' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={c}/>)}</div><div className="toolbar-divider"/><div className="tool-group"><button title={t('تراجع','Undo')} onClick={undo} disabled={!history.length}><Undo2/></button><button title={t('إعادة','Redo')} onClick={redoAction} disabled={!redo.length}><Redo2/></button><button title={t('مسح رسومات الصفحة','Clear page drawings')} onClick={clearBoard}><Trash2/></button></div><div className="toolbar-spacer"/><button className="upload-pdf-btn" onClick={() => { if (requirePlus()) fileRef.current?.click(); }}><FileUp size={16}/>{t('فتح PDF','Open PDF')}</button><input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => uploadPdf(e.target.files?.[0])}/></>}</div>
+    {(shapePanel || templatePanel || stickerPanel) && <div className="board-popover-panels">
+      {shapePanel && <div className="board-tool-panel"><b>{t('الأشكال','Shapes')}</b><div className="board-shape-grid">
+        {(['rect','circle','oval','triangle','diamond','star','arrow'] as const).map(shape => <button key={shape} onClick={() => { addBoardShape(shape as any); setShapePanel(false); }}>{shape === 'rect' ? '▭' : shape === 'circle' ? '◯' : shape === 'oval' ? '⬭' : shape === 'triangle' ? '△' : shape === 'diamond' ? '◇' : shape === 'star' ? '☆' : '➜'}<small>{t(({rect:'مستطيل',circle:'دائرة',oval:'بيضاوي',triangle:'مثلث',diamond:'معين',star:'نجمة',arrow:'سهم'} as Record<string,string>)[shape], shape)}</small></button>)}
+      </div></div>}
+      {templatePanel && <div className="board-tool-panel"><b>{t('قوالب جاهزة','Templates')}</b><div className="board-template-list">
+        <button onClick={() => addTemplate('brainwriting')}>{t('تجميع الأفكار','Brainwriting')}</button>
+        <button onClick={() => addTemplate('retrospective')}>{t('مراجعة سريعة','Quick retrospective')}</button>
+        <button onClick={() => addTemplate('icebreaker')}>{t('كسر الجليد','Ice breaker')}</button>
+      </div></div>}
+      {stickerPanel && <div className="board-tool-panel board-sticker-picker">{['😀','😂','😍','🤔','👏','👍','❤️','⭐','🔥','🎯','💡','📌','🚀','🌈','🎉','❗'].map(emoji => <button key={emoji} onClick={() => addSticker(emoji)}>{emoji}</button>)}</div>}
+    </div>}
     <div className="canvas-wrap"><div className="canvas-topline"><span>{t('صفحة','Page')} {activePageIndex + 1} / {pages.length}</span><span>{activePage.background ? t('صفحة من ملف PDF', 'Imported PDF page') : t('مساحة الشرح', 'Teaching canvas')}</span></div><div className="canvas-stage" style={{ width: stageWidth, height: stageHeight }}>
       {activePage.background && <img src={activePage.background} alt={`PDF page ${activePageIndex + 1}`} className="pdf-underlay"/>}
       <Stage width={stageWidth} height={stageHeight} ref={stageRef} onMouseDown={startDraw} onMousemove={moveDraw} onMouseup={stopDraw} onTouchStart={startDraw} onTouchMove={moveDraw} onTouchEnd={stopDraw} style={{ position: 'absolute', inset: 0, touchAction: 'none', cursor: tool === 'pen' || tool === 'highlighter' ? 'crosshair' : tool === 'eraser' ? 'cell' : 'default' }}>
@@ -390,9 +436,16 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
             const persistPosition = (e: any, offsetX = 0, offsetY = 0) => {
               updateItems(old => old.map(x => x.id === item.id ? { ...x, x: e.target.x() - offsetX, y: e.target.y() - offsetY } : x));
             };
+            if (item.tool === 'sticky') return <Group {...common} x={item.x || 0} y={item.y || 0} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)}>
+              <Rect width={170} height={110} fill={item.color} stroke="#d9c98a" strokeWidth={1} shadowColor="#000" shadowBlur={5} shadowOpacity={0.12} cornerRadius={3}/>
+              <KonvaText x={12} y={12} width={146} height={88} text={item.text || ''} fill="#26332d" fontSize={16} wrap="word" />
+            </Group>;
             if (item.emoji) return <KonvaText {...common} x={item.x || 0} y={item.y || 0} text={item.text || '⭐'} fontSize={item.width || 42} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)} />;
             if (item.tool === 'shape' && item.shape === 'rect') return <Rect {...common} x={item.x || 0} y={item.y || 0} width={110} height={70} stroke={item.color} strokeWidth={item.width} cornerRadius={8} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e)} />;
             if (item.tool === 'shape' && item.shape === 'circle') return <Circle {...common} x={(item.x || 0) + 45} y={(item.y || 0) + 35} radius={38} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e, 45, 35)} />;
+            if (item.tool === 'shape' && item.shape === 'triangle') return <RegularPolygon {...common} x={(item.x || 0) + 40} y={(item.y || 0) + 40} sides={3} radius={40} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e, 40, 40)} />;
+            if (item.tool === 'shape' && item.shape === 'diamond') return <RegularPolygon {...common} x={(item.x || 0) + 40} y={(item.y || 0) + 40} sides={4} radius={40} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={45 + (item.rotation || 0)} onDragEnd={(e) => persistPosition(e, 40, 40)} />;
+            if (item.tool === 'shape' && item.shape === 'oval') return <Ellipse {...common} x={(item.x || 0) + 55} y={(item.y || 0) + 35} radiusX={55} radiusY={35} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e, 55, 35)} />;
             if (item.tool === 'shape' && item.shape === 'star') return <Star {...common} x={(item.x || 0) + 40} y={(item.y || 0) + 40} numPoints={5} innerRadius={18} outerRadius={40} stroke={item.color} strokeWidth={item.width} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => persistPosition(e, 40, 40)} />;
             if (item.tool === 'shape' && item.shape === 'arrow') return <Arrow {...common} points={item.points || []} stroke={item.color} fill={item.color} strokeWidth={item.width} pointerLength={14} pointerWidth={14} x={0} y={0} scaleX={item.scaleX || 1} scaleY={item.scaleY || 1} rotation={item.rotation || 0} onDragEnd={(e) => {
               const dx = e.target.x(), dy = e.target.y();
