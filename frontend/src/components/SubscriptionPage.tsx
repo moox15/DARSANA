@@ -9,7 +9,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
   onRefresh: () => Promise<void>;
 }) {
   const t = (ar: string, en: string) => english ? en : ar;
-  const [info, setInfo] = useState<SubscriptionInfo>({ plan: 'free', status: 'free', expires_at: null });
+  const [info, setInfo] = useState<SubscriptionInfo>({ plan: 'free', status: 'free', expires_at: null, pending_request_id: null, pending_plan: null });
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [plan, setPlan] = useState<'plus' | 'pro'>('plus');
@@ -33,6 +33,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
       }, token || undefined);
       if (result.access_token) onToken(result.access_token);
       setMessage(t('تم استلام طلبك رقم ' + result.request_id + '. هنراجع التحويل ونفعّل الباقة بعد التأكد من وصول المبلغ.', 'Request #' + result.request_id + ' received. We will verify the transfer and activate your plan.'));
+      if (!result.access_token) await refresh();
       setReference('');
     } catch (e) { setError(e instanceof Error ? e.message : t('تعذر إرسال الطلب.','Could not submit request.')); }
     finally { setLoading(false); }
@@ -41,7 +42,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
   const planLabel = (value: Plan) => value === 'pro' ? 'PRO' : value === 'plus' ? 'PLUS' : 'FREE';
   return <section className="page-content subscription-page">
     <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/> DARSANA MEMBERSHIP</div><h1>{t('الاشتراك والباقات','Plans & subscription')}</h1><p>{t('اختار الباقة المناسبة واطلب تفعيلها بعد التحويل.','Choose a plan and request activation after payment.')}</p></div><button className="outline-btn" onClick={onBack}><ArrowRight size={15}/>{t('رجوع','Back')}</button></div>
-    <div className="subscription-current"><div><span>{t('باقتك الحالية','Current plan')}</span><strong>{planLabel(info.plan)}</strong><small>{info.expires_at ? t('تنتهي في ','Expires on ') + new Date(info.expires_at).toLocaleDateString(english ? 'en-US' : 'ar-EG') : t('لا يوجد اشتراك مدفوع نشط','No active paid subscription')}</small></div><button className="outline-btn" onClick={() => { void refresh(); void onRefresh(); }}><RefreshCw size={14}/>{t('تحديث الحالة','Refresh status')}</button></div>
+    <div className="subscription-current"><div><span>{t('باقتك الحالية','Current plan')}</span><strong>{planLabel(info.plan)}</strong><small>{info.expires_at ? t('تنتهي في ','Expires on ') + new Date(info.expires_at).toLocaleDateString(english ? 'en-US' : 'ar-EG') : t('لا يوجد اشتراك مدفوع نشط','No active paid subscription')}</small>{info.pending_request_id && <small className="pending-payment">{t('طلب دفع قيد المراجعة رقم ','Payment request pending #') + info.pending_request_id + ' · ' + info.pending_plan?.toUpperCase()}</small>}</div><button className="outline-btn" onClick={() => { void refresh(); void onRefresh(); }}><RefreshCw size={14}/>{t('تحديث الحالة','Refresh status')}</button></div>
     <div className="subscription-plans">
       <article className={plan === 'plus' ? 'subscription-plan selected' : 'subscription-plan'} onClick={() => setPlan('plus')}><span className="plan-name">DARSANA PLUS</span><strong>50 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل أدوات التدريس والاختبارات والتقييم.','Teaching, quizzes, and assessment tools.')}</p><button type="button" className="outline-btn">{t('اختيار Plus','Choose Plus')}</button></article>
       <article className="subscription-plan pro"><span className="plan-name"><Sparkles size={14}/> DARSANA PRO</span><strong>100 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('قريبًا: أدوات AI والتحليلات وإدارة الفصول المتقدمة. لن يتم تحصيل رسوم Pro قبل إطلاق مميزاتها.','Coming soon: AI, analytics, and advanced classroom management. Pro will not be charged before its features launch.')}</p><button type="button" className="outline-btn" disabled>{t('قريبًا','Coming soon')}</button></article>
