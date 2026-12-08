@@ -89,6 +89,7 @@ class PaymentRequest(Base):
 
 class TrialRequest(Base):
     __tablename__ = "trial_requests"
+    __table_args__ = (UniqueConstraint("account_id", name="uq_trial_request_account_once"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
