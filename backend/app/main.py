@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
@@ -212,6 +212,49 @@ def create_app() -> FastAPI:
         if payload.email.strip().lower() != email or not secrets.compare_digest(payload.password, password):
             raise HTTPException(status_code=401, detail="بيانات دخول الأدمن غير صحيحة")
         return AdminLoginResponse(access_token=make_admin_token(email))
+    @app.get("/api/admin/overview")
+    def admin_overview(
+        authorization: str | None = Header(default=None),
+        x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        db: Session = Depends(get_db),
+    ):
+        require_admin(x_admin_key, authorization)
+        total_teachers = db.scalar(select(func.count(SubscriptionAccount.id))) or 0
+        active_subscriptions = sum(
+            1 for account in db.scalars(select(SubscriptionAccount)).all()
+            if current_plan(account) in {"plus", "pro"}
+        )
+        pending_payments = db.scalar(select(func.count(PaymentRequest.id)).where(PaymentRequest.status == "pending")) or 0
+        approved_revenue = db.scalar(select(func.coalesce(func.sum(PaymentRequest.amount_egp), 0)).where(PaymentRequest.status == "approved")) or 0
+        total_quizzes = db.scalar(select(func.count(Quiz.id))) or 0
+        total_attempts = db.scalar(select(func.count(Attempt.id))) or 0
+        return {
+            "total_teachers": total_teachers,
+            "active_subscriptions": active_subscriptions,
+            "pending_payments": pending_payments,
+            "approved_revenue_egp": int(approved_revenue),
+            "total_quizzes": total_quizzes,
+            "total_attempts": total_attempts,
+        }
+
+    @app.get("/api/admin/teachers")
+    def admin_teachers(
+        authorization: str | None = Header(default=None),
+        x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
+        db: Session = Depends(get_db),
+    ):
+        require_admin(x_admin_key, authorization)
+        accounts = db.scalars(select(SubscriptionAccount).order_by(SubscriptionAccount.created_at.desc())).all()
+        return [{
+            "id": account.id,
+            "full_name": account.full_name,
+            "email": account.email or "",
+            "phone": account.phone,
+            "plan": current_plan(account),
+            "expires_at": account.expires_at,
+            "created_at": account.created_at,
+        } for account in accounts]
+
     @app.get("/api/admin/payment-requests", response_model=list[AdminPaymentRequest])
     def list_payment_requests(
         x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"),
