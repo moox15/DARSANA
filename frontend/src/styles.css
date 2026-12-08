@@ -12,3 +12,20 @@
 .tool-group button:disabled{opacity:.35;cursor:not-allowed}
 .english .page-tabs button,.english .page-controls .delete-page{font-family:'DM Sans',sans-serif}
 @media(max-width:760px){.page-tabs{max-width:calc(100vw - 36px)}.page-tabs button{padding:7px 10px}.page-controls{gap:6px;flex-wrap:wrap}.page-controls .add-page,.page-controls .delete-page{margin-inline-start:2px;padding:0 7px}}
+
+
+/* Local lesson library */
+.lesson-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.lesson-card{min-width:0;display:flex;flex-direction:column;gap:9px;background:#fff;border:1px solid #e6ece7;border-radius:14px;padding:16px;box-shadow:0 4px 14px #203d2c05}
+.lesson-card-top{display:flex;align-items:center;justify-content:space-between}
+.lesson-card-icon{width:38px;height:38px;border-radius:11px;background:#edf4ef;color:#326b52;display:grid;place-items:center}
+.lesson-delete{width:30px;height:30px;border:0;border-radius:8px;background:#fbf1f0;color:#ad5a54;display:grid;place-items:center;cursor:pointer}
+.lesson-card>b{font-size:13px;color:#304037;overflow-wrap:anywhere}
+.lesson-card>span,.lesson-card>small{display:flex;align-items:center;gap:6px;font-size:9px;color:#8c9990}
+.lesson-open{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:5px;border:1px solid #dce8df;border-radius:8px;background:#f8fbf8;color:#286149;padding:8px 10px;font:700 10px 'Cairo';cursor:pointer}
+.lesson-open:hover{background:#edf5ef}
+.library-toolbar{display:flex;align-items:center;justify-content:space-between;margin:8px 0 16px;padding:12px 14px;border:1px solid #e8eee9;border-radius:11px;background:#fff}
+.library-toolbar>span{display:flex;align-items:center;gap:8px;font-size:10px;color:#64736a;font-weight:700}
+.local-privacy-note{margin-top:18px;padding:12px 14px;border-radius:10px;background:#f1f5f1;color:#718077;font-size:9px;line-height:1.8}
+@media(max-width:900px){.lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.lesson-grid{grid-template-columns:1fr}.library-page{padding:24px 16px}.library-page .welcome-row{align-items:flex-start;flex-direction:column}.library-toolbar{gap:10px}}
