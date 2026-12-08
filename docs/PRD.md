@@ -60,6 +60,7 @@ DARSANA is a digital teaching workspace that helps educators prepare lessons, te
 - Export all pages into one shareable PDF, flattening each page background and its annotations together.
 - Export and rendering happen in the browser; no server-side PDF processing is required.
 - Automatically save page drawings, imported PDF page backgrounds, and the selected page to browser IndexedDB, keyed by lesson title.
+- Provide manual backup export/import so teachers can move a lesson or protect it before clearing browser data.
 - Restore the saved lesson when the same lesson is reopened in the same browser profile.
 - Debounce writes and expose saving/saved/error/unavailable status; never upload local lesson content to the backend.
 
@@ -90,7 +91,7 @@ Pricing and usage limits must be validated with teachers before launch.
 
 ## 8. Roadmap
 1. Stabilize multi-page whiteboard, PDF rendering/export, microphone recording, and responsive layouts.
-2. Add lesson identity, local lesson library, and explicit local backup/import.
+2. Add lesson identity and a teacher-facing local lesson library.
 3. Build Quiz Studio and classroom tools.
 4. Add optional accounts and cloud lesson metadata (not media files).
 5. Add Free/Pro entitlement checks and payment integration.
