@@ -200,3 +200,45 @@
 .auth-error,.auth-success{padding:11px 13px;border-radius:10px;font-size:13px}.auth-error{background:#fff0f0;color:#a33}.auth-success{background:#eef9f1;color:#237545}
 .auth-footer{margin-top:22px;color:#99a3b2;font-size:11px}
 @media(max-width:480px){.auth-card{padding:25px 20px;border-radius:18px}}
+
+
+/* Guest-first board and comfortable reading sizes */
+.guest-app{display:block;min-height:100vh;background:#f4f7f4}
+.guest-topbar{height:72px;padding:0 clamp(16px,4vw,48px);display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border-bottom:1px solid #e5ece6}
+.guest-topbar .brand{padding:0}
+.guest-topbar .brand small{font-size:12px}
+.guest-board{max-width:1500px;margin:0 auto}
+.guest-app .board-page{padding-top:24px}
+.guest-app .board-heading{margin-bottom:20px}
+.guest-app .board-title h1{font-size:22px}
+.guest-app .board-title span{font-size:13px}
+.guest-app .board-toolbar{padding:14px 18px;gap:18px}
+.guest-app .tool-group button{width:48px;height:46px}
+.guest-app .tool-group button svg{width:23px;height:23px}
+.guest-app .canvas-wrap{padding:18px}
+.guest-app .canvas-empty b{font-size:18px}
+.guest-app .canvas-empty span{font-size:14px}
+.guest-app .canvas-stage{background-size:24px 24px}
+.guest-app .board-toolbar .tool-group{gap:8px}
+.guest-app .board-toolbar .tool-group button{border:1px solid #e2eae3}
+.guest-app .board-toolbar .tool-group button.selected{border-color:#8bb49a;background:#eaf3ec}
+@media(min-width:761px){.guest-app .canvas-stage{width:min(1100px,calc(100vw - 100px))!important;height:calc(100vh - 260px)!important;min-height:480px}}
+@media(max-width:760px){.guest-topbar{height:64px}.guest-topbar .primary-btn{font-size:11px;padding:9px 11px;white-space:normal}.guest-app .board-page{padding:15px 10px}.guest-app .board-title h1{font-size:19px}.guest-app .board-title span{font-size:12px}.guest-app .board-toolbar{padding:12px;justify-content:flex-start}.guest-app .tool-group button{width:48px;height:46px}.guest-app .canvas-stage{width:calc(100vw - 48px)!important;height:calc(100vh - 260px)!important;min-height:360px}}
+/* Increase small UI typography across the workspace */
+.app .nav-item{font-size:13px}
+.app .nav-label{font-size:11px}
+.app .workspace-switch b,.app .profile b{font-size:12px}
+.app .workspace-switch small,.app .profile small{font-size:11px}
+.app .breadcrumb{font-size:12px}
+.app .language-btn,.app .upgrade-btn{font-size:12px}
+.app .page-content{line-height:1.7}
+.app .welcome-row p,.app .section-heading p{font-size:13px}
+.app .section-heading h3{font-size:17px}
+.app .quick-card b{font-size:14px}
+.app .quick-card>span:not(.coming-tag){font-size:12px}
+.app .board-title h1{font-size:20px}
+.app .board-title span,.app .board-action,.app .record-btn,.app .upload-pdf-btn{font-size:12px}
+.app .canvas-empty b{font-size:16px}
+.app .canvas-empty span,.app .canvas-topline,.app .page-controls{font-size:12px}
+.app .page-tabs button{font-size:12px;padding:9px 14px}
+.app .primary-btn,.app .outline-btn{font-size:12px}
