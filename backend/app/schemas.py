@@ -90,6 +90,12 @@ class SubscriptionStatus(BaseModel):
     expires_at: datetime | None = None
     pending_request_id: int | None = None
     pending_plan: str | None = None
+    welcome_trial_expires_at: datetime | None = None
+    trial_request_status: str | None = None
+    trial_request_created_at: datetime | None = None
+    trial_request_expires_at: datetime | None = None
+    trial_used: bool = False
+    welcome_trial_review_status: str | None = None
 
 
 class AdminPaymentRequest(BaseModel):
