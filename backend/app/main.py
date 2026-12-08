@@ -237,12 +237,18 @@ def create_app() -> FastAPI:
             PaymentRequest.account_id == account.id,
             PaymentRequest.status == "pending",
         ).order_by(PaymentRequest.created_at.desc()))
+        trial_request = db.scalar(select(TrialRequest).where(
+            TrialRequest.account_id == account.id,
+        ).order_by(TrialRequest.created_at.desc()))
         return SubscriptionStatus(
             plan=plan, status=state,
             expires_at=account.expires_at if plan != "free" else None,
             pending_request_id=pending.id if pending else None,
             pending_plan=pending.plan if pending else None,
             welcome_trial_expires_at=account.welcome_trial_expires_at,
+            trial_request_status=trial_request.status if trial_request else None,
+            trial_request_created_at=trial_request.created_at if trial_request else None,
+            trial_request_expires_at=(as_utc(trial_request.created_at) + timedelta(days=5)) if trial_request else None,
         )
 
     @app.post("/api/admin/login", response_model=AdminLoginResponse)
@@ -259,12 +265,13 @@ def create_app() -> FastAPI:
         account = require_account(authorization, db)
         if current_plan(account) != "free":
             raise HTTPException(status_code=409, detail="الفترة التجريبية متاحة للحسابات المجانية فقط")
-        if account.trial_used:
-            raise HTTPException(status_code=409, detail="تم استخدام الفترة التجريبية لهذا الحساب بالفعل")
-        pending = db.scalar(select(TrialRequest).where(TrialRequest.account_id == account.id, TrialRequest.status == "pending"))
-        if pending:
-            raise HTTPException(status_code=409, detail="لديك طلب تجربة قيد المراجعة بالفعل")
+        # A trial request is a one-time benefit: lock it as used as soon as it is submitted,
+        # even if the admin later rejects it or the five-day request window expires.
+        existing = db.scalar(select(TrialRequest).where(TrialRequest.account_id == account.id))
+        if account.trial_used or existing:
+            raise HTTPException(status_code=409, detail="تم تقديم طلب التجربة لهذا الحساب بالفعل ولا يمكن تكراره")
         row = TrialRequest(account_id=account.id)
+        account.trial_used = True
         db.add(row); db.commit(); db.refresh(row)
         return {"request_id": row.id, "status": row.status, "trial_days": 5}
 
@@ -284,7 +291,6 @@ def create_app() -> FastAPI:
         if row.status != "pending": raise HTTPException(status_code=409, detail="Trial request already reviewed")
         now = utc_now(); row.status = "approved" if action == "approve" else "rejected"; row.reviewed_at = now
         if action == "approve":
-            if row.account.trial_used: raise HTTPException(status_code=409, detail="Trial already used")
             row.account.active_plan = "plus"; row.account.expires_at = now + timedelta(days=5); row.account.trial_used = True
         db.commit()
         return {"status": row.status, "trial_days": 5 if action == "approve" else None}
