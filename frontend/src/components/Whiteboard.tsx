@@ -191,7 +191,21 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
 
   useEffect(() => () => { streamRef.current?.getTracks().forEach(track => track.stop()); if (animationRef.current) cancelAnimationFrame(animationRef.current); }, []);
   const formatTime = (n: number) => `${String(Math.floor(n / 3600)).padStart(2,'0')}:${String(Math.floor((n % 3600) / 60)).padStart(2,'0')}:${String(n % 60).padStart(2,'0')}`;
-  const startDraw = (e: any) => { if (tool === 'hand' || tool === 'text') return; snapshot(); const pos = e.target.getStage().getPointerPosition(); if (!pos) return; setDrawing(true); updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: tool === 'highlighter' ? brushSize : tool === 'eraser' ? brushSize : brushSize }]); };
+  const startDraw = (e: any) => {
+    if (tool === 'hand') return;
+    const pos = e.target.getStage().getPointerPosition();
+    if (!pos) return;
+    if (tool === 'text') {
+      setTextDraft('');
+      setTextPosition({ x: pos.x, y: pos.y });
+      setTextDialogOpen(true);
+      setRecordMessage('');
+      return;
+    }
+    snapshot();
+    setDrawing(true);
+    updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: brushSize }]);
+  };
   const moveDraw = (e: any) => { if (!drawing) return; const pos = e.target.getStage().getPointerPosition(); if (!pos) return; updateItems(old => { const copy = [...old]; const last = copy[copy.length - 1]; if (!last) return old; copy[copy.length - 1] = { ...last, points: [...(last.points || []), pos.x, pos.y] }; return copy; }); };
   const stopDraw = () => setDrawing(false);
   const addBoardShape = (shape: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval') => {
@@ -211,10 +225,9 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   };
   const addTextItem = () => {
     if (!requireAccount()) return;
-    setTextDraft('');
-    setTextPosition({ x: stageWidth / 2 - 120, y: stageHeight / 2 - 35 });
-    setTextDialogOpen(true);
+    setSelectedItemId(null);
     setTool('text');
+    setRecordMessage(t('اضغط على المكان الذي تريد كتابة النص فيه','Click where you want to place your text'));
   };
   const confirmTextItem = () => {
     if (!textDraft.trim()) return;
