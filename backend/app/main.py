@@ -215,6 +215,8 @@ def create_app() -> FastAPI:
     @app.post("/api/subscriptions/trial-request", status_code=201)
     def request_trial(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         account = require_account(authorization, db)
+        if current_plan(account) != "free":
+            raise HTTPException(status_code=409, detail="الفترة التجريبية متاحة للحسابات المجانية فقط")
         if account.trial_used:
             raise HTTPException(status_code=409, detail="تم استخدام الفترة التجريبية لهذا الحساب بالفعل")
         pending = db.scalar(select(TrialRequest).where(TrialRequest.account_id == account.id, TrialRequest.status == "pending"))
