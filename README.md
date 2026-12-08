@@ -29,7 +29,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Teacher creation returns a one-time management token; public student endpoints never expose correct answers. Quiz Studio includes a Publish action, a public `/quiz/{share_code}` student page, centralized submissions, and a teacher Results dashboard that combines server and local attempts. The token is shown once and stored in this browser's local storage, so keep the browser profile secure and retain a private backup. Configure `VITE_API_BASE_URL` using `frontend/.env.example`. Deployment instructions for the Dockerized API and Vercel frontend are in [backend setup](backend/README.md).
+The API uses SQLite for local development and supports PostgreSQL through `DATABASE_URL`. Quiz publishing, public student attempts, and centralized results are available through the API. The frontend includes Free/Plus/Pro plan presentation and a manual Vodafone Cash request flow: Plus is 50 EGP per 30 days and Pro is 100 EGP per 30 days. Admins review transfers at `/admin/subscriptions` after configuring `DARSANA_ADMIN_KEY`; set `VITE_VODAFONE_CASH_NUMBER` for the receiving wallet. See [backend setup](backend/README.md) for environment variables and the approval workflow. International payment processing, teacher account recovery, and server-side enforcement for all paid endpoints remain future production work.
 
 ## Run locally
 ```bash
