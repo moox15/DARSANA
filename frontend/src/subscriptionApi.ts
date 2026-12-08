@@ -53,6 +53,9 @@ export type AdminTeacher = {
   plan: Plan;
   expires_at: string | null;
   created_at: string;
+  referral_code?: string | null;
+  referred_by_id?: number | null;
+  welcome_trial_expires_at?: string | null;
 };
 export async function getAdminOverview(token: string): Promise<AdminOverview> {
   return apiRequest<AdminOverview>('/api/admin/overview', { headers: { Authorization: 'Bearer ' + token } });
