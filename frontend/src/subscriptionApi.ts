@@ -76,7 +76,7 @@ export type SupportConversation = {
   teacher_name?: string; teacher_email?: string; unread_count?: number; priority?: 'normal' | 'high' | 'urgent'; rating?: number | null;
 };
 export type SupportMessage = { id: number; sender: 'teacher' | 'admin'; body: string; created_at: string; attachment_data?: string | null; attachment_name?: string | null; attachment_type?: string | null };
-export type SupportStats = { open: number; waiting_teacher: number; urgent: number; unread: number; resolved: number };
+export type SupportStats = { open: number; waiting_teacher: number; urgent: number; unread: number; resolved: number; average_response_minutes: number | null };
 export type SupportAttachment = { attachment_data: string; attachment_name: string; attachment_type: string };
 const teacherHeaders = (token: string) => ({ Authorization: 'Bearer ' + token });
 const adminHeaders = (token: string) => ({ Authorization: 'Bearer ' + token });
