@@ -6,7 +6,7 @@ DARSANA is a bilingual (Arabic/English) teaching workspace for educators. The MV
 
 ## MVP features
 - Arabic-first responsive dashboard with English/RTL-LTR toggle.
-- Local lesson library that lists saved lessons, page counts, and last-updated times, with open and delete actions.
+- Local lesson library that lists saved lessons, page counts, and last-updated times, with open, rename, search, sorting, and delete actions.
 - Multi-page lesson board with numbered page tabs, add/delete, and previous/next navigation.
 - Each page keeps its own drawings while switching between pages.
 - Whiteboard tools: pen, highlighter, eraser, undo/redo, clear, and PNG export.
@@ -37,7 +37,7 @@ npm run preview
 - Multi-page lesson state is automatically saved to IndexedDB in the current browser, keyed by lesson title, and restored when the same lesson is reopened in that browser profile.
 - Local saving is debounced briefly after changes. If browser storage is unavailable or full, the board displays a save warning; the app does not upload lesson data to a server.
 - Teachers can export a portable JSON backup and restore it later. Imported backups are validated before replacing the current lesson.
-- New lessons receive a distinct title when the entered title already exists, avoiding accidental overwrites in the local library.
+- New lessons receive a distinct title when the entered title already exists, avoiding accidental overwrites in the local library. Renaming also checks for duplicate names and moves the stored lesson record in one IndexedDB transaction.
 - PDF pages are rendered locally. Annotations are overlaid and the imported source PDF is not modified.
 - PDF export creates a flattened, shareable PDF containing all lesson pages, their rendered backgrounds, and annotations.
 - Recording uses browser MediaRecorder and WebM where supported. Browser support and maximum recording duration vary by device.
