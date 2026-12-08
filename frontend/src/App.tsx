@@ -222,7 +222,7 @@ export default function App() {
     { label: t('مركز المساعدة', 'Help center') + (supportUnread ? ' · ' + supportUnread : ''), icon: CircleHelp, action: () => subscriptionToken ? setView('support') : setShowAuth(true), active: view === 'support' },
     { label: t('الإشعارات', 'Notifications') + (notificationUnread ? ' · ' + notificationUnread : ''), icon: Bell, action: () => setView('notifications'), active: view === 'notifications' },
     { label: t('مركز درسنا', 'DARSANA Hub'), icon: Newspaper, action: () => setView('news'), active: view === 'news' },
-  ], [english, view, supportUnread]);
+  ], [english, view, supportUnread, notificationUnread]);
 
   if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
