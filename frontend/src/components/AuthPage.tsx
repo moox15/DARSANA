@@ -13,11 +13,12 @@ declare global {
 }
 
 export default function AuthPage({ onAuthenticated, english = false }: { onAuthenticated: (token: string) => void; english?: boolean }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => window.location.pathname === '/reset-password' ? 'reset' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('token') || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const googleButton = useRef<HTMLDivElement>(null);
@@ -58,6 +59,9 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
       if (mode === 'forgot') {
         const result = await apiRequest<{ message: string }>('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
         setMessage(result.message);
+      } else if (mode === 'reset') {
+        const result = await apiRequest<{ message: string }>('/api/auth/reset-password', { method: 'POST', body: JSON.stringify({ token: resetToken, new_password: password }) });
+        setMessage(result.message); setPassword(''); setMode('login'); window.history.replaceState({}, '', '/');
       } else {
         const result = await apiRequest<AuthResult>(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
           method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password } : { email, password }),
@@ -71,7 +75,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
   return <main className="auth-shell" dir={english ? 'ltr' : 'rtl'}>
     <section className="auth-card">
       <div className="auth-brand"><span className="auth-mark"><GraduationCap size={27}/></span><b>DARSANA</b><small>{t('مساحة عمل المدرس','Teacher workspace')}</small></div>
-      <h1>{mode === 'register' ? t('أنشئ حسابك','Create your account') : mode === 'forgot' ? t('استعادة كلمة المرور','Reset your password') : t('أهلاً بعودتك','Welcome back')}</h1>
+      <h1>{mode === 'register' ? t('أنشئ حسابك','Create your account') : mode === 'forgot' || mode === 'reset' ? t('استعادة كلمة المرور','Reset your password') : t('أهلاً بعودتك','Welcome back')}</h1>
       <p>{t('سجّل دخولك وكمّل رحلتك في التدريس.','Sign in and continue your teaching journey.')}</p>
       <form onSubmit={submit}>
         {mode === 'register' && <label><UserRound size={16}/><input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder={t('الاسم الكامل','Full name')}/></label>}
@@ -80,11 +84,11 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         {mode === 'login' && <button type="button" className="auth-link" onClick={() => { setMode('forgot'); setError(''); setMessage(''); }}>{t('نسيت كلمة المرور؟','Forgot password?')}</button>}
         {error && <div className="auth-error" role="alert">{error}</div>}
         {message && <div className="auth-success">{message}</div>}
-        <button className="primary-btn auth-submit" disabled={busy}>{busy ? t('لحظة من فضلك...','Please wait...') : mode === 'register' ? t('إنشاء الحساب','Create account') : mode === 'forgot' ? t('إرسال رابط الاستعادة','Send reset link') : t('تسجيل الدخول','Sign in')} <ArrowLeft size={16}/></button>
+        <button className="primary-btn auth-submit" disabled={busy}>{busy ? t('لحظة من فضلك...','Please wait...') : mode === 'register' ? t('إنشاء الحساب','Create account') : mode === 'forgot' ? t('إرسال رابط الاستعادة','Send reset link') : mode === 'reset' ? t('حفظ كلمة المرور الجديدة','Save new password') : t('تسجيل الدخول','Sign in')} <ArrowLeft size={16}/></button>
       </form>
-      {mode !== 'forgot' && <><div className="auth-divider"><span>{t('أو','OR')}</span></div>{clientId ? <div className="google-signin" ref={googleButton}/> : <div className="google-not-ready"><Chrome size={17}/>{t('تسجيل Google يتطلب ضبط Google Client ID في إعدادات النشر.','Google sign-in needs a Google Client ID in deployment settings.')}</div>}</>}
-      <button className="auth-switch" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setError(''); setMessage(''); }}>
-        {mode === 'register' ? t('لديك حساب بالفعل؟ تسجيل الدخول','Already have an account? Sign in') : mode === 'forgot' ? t('العودة لتسجيل الدخول','Back to sign in') : t('ليس لديك حساب؟ أنشئ حسابًا','New to DARSANA? Create an account')}
+      {mode !== 'forgot' && mode !== 'reset' && <><div className="auth-divider"><span>{t('أو','OR')}</span></div>{clientId ? <div className="google-signin" ref={googleButton}/> : <div className="google-not-ready"><Chrome size={17}/>{t('تسجيل Google يتطلب ضبط Google Client ID في إعدادات النشر.','Google sign-in needs a Google Client ID in deployment settings.')}</div>}</>}
+      <button className="auth-switch" onClick={() => { setMode(mode === 'register' || mode === 'forgot' || mode === 'reset' ? 'login' : 'register'); setError(''); setMessage(''); }}>
+        {mode === 'register' ? t('لديك حساب بالفعل؟ تسجيل الدخول','Already have an account? Sign in') : mode === 'forgot' || mode === 'reset' ? t('العودة لتسجيل الدخول','Back to sign in') : t('ليس لديك حساب؟ أنشئ حسابًا','New to DARSANA? Create an account')}
       </button>
     </section>
     <footer className="auth-footer">DARSANA · {t('كل أدوات المدرس في مكان واحد','Every teaching tool in one place')}</footer>
