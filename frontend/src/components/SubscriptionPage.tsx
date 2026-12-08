@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, CreditCard, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { createPaymentRequest, getSubscription, requestTrial, type Plan, type SubscriptionInfo } from '../subscriptionApi';
 
-const cashNumber = import.meta.env.VITE_VODAFONE_CASH_NUMBER || '01022012702';
+const cashNumber = '01022012702';
 
 export default function SubscriptionPage({ english, token, onToken, onBack, onRefresh }: {
   english: boolean; token: string; onToken: (value: string) => void; onBack: () => void;
