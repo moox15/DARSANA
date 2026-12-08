@@ -4,8 +4,7 @@ import { Stage, Layer, Line, Text as KonvaText } from 'react-konva';
 import type Konva from 'konva';
 import { PDFDocument } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
 type DrawItem = { tool: string; points?: number[]; x?: number; y?: number; text?: string; color: string; width: number; id: number };
 type BoardPage = { id: number; items: DrawItem[]; background?: string };
@@ -162,7 +161,7 @@ export default function Whiteboard({ title, onBack, english }: { title: string; 
         const ctx = canvas.getContext('2d');
         if (!ctx) continue;
         canvas.width = viewport.width; canvas.height = viewport.height;
-        await p.render({ canvasContext: ctx, canvas, viewport }).promise;
+        await p.render({ canvasContext: ctx, viewport }).promise;
         rendered.push({ id: i, items: [], background: canvas.toDataURL('image/png') });
       }
       if (!rendered.length) throw new Error('No pages rendered');
