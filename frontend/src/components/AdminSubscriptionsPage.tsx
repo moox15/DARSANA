@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import SupportCenter from './SupportCenter';
+import AdminCommunications from './AdminCommunications';
 import { Activity, BookOpen, Check, CreditCard, GraduationCap, LayoutDashboard, LogOut, MessageCircle, RefreshCw, ShieldCheck, Users, X, Sparkles } from 'lucide-react';
 import {
   getAdminPaymentRequests, reviewPaymentRequest, loginAdmin,
   getAdminOverview, getAdminTeachers, getAdminTrialRequests, reviewTrialRequest, assignTeacherPlan,
   getAdminWelcomeTrials, reviewAdminWelcomeTrial,
   type AdminPaymentRequest, type AdminOverview, type AdminTeacher, type AdminTrialRequest, type AdminWelcomeTrial,
-  getAdminInstallAnnouncement, saveAdminInstallAnnouncement, type InstallAnnouncement,
+  getAdminInstallAnnouncement, saveAdminInstallAnnouncement, activateAdminWeeklyTrial, type InstallAnnouncement,
 } from '../subscriptionApi';
 
-type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'welcome' | 'support';
+type Tab = 'overview' | 'teachers' | 'payments' | 'trials' | 'welcome' | 'support' | 'communications';
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7e9ee', borderRadius: 16, padding: 18 };
 const button: React.CSSProperties = { border: '1px solid #dce1e8', background: '#fff', borderRadius: 10, padding: '9px 13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7, color: '#243044', fontWeight: 600 };
 const muted: React.CSSProperties = { color: '#687386', fontSize: 13 };
@@ -128,13 +129,20 @@ export default function AdminSubscriptionsPage() {
       <div style={{ display: 'flex', gap: 8 }}><button style={button} onClick={() => void loadDashboard()} disabled={loading}><RefreshCw size={15}/> تحديث</button><button style={button} onClick={signOut}><LogOut size={15}/> خروج</button></div>
     </div>
     <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }, { id: 'trials', label: 'طلبات التجربة', icon: ShieldCheck }, { id: 'welcome', label: 'تجارب Pro الجديدة', icon: Sparkles }, { id: 'support', label: 'مركز المساعدة', icon: MessageCircle }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}{item.id === 'welcome' && welcomeTrials.filter(row => row.status === 'pending').length > 0 ? <span style={{background:'#b42318',color:'#fff',borderRadius:20,padding:'1px 7px',fontSize:11}}>{welcomeTrials.filter(row => row.status === 'pending').length}</span> : null}</button>)}
+      {([{ id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard }, { id: 'teachers', label: 'المدرسون', icon: Users }, { id: 'payments', label: 'طلبات الاشتراك', icon: CreditCard }, { id: 'trials', label: 'طلبات التجربة', icon: ShieldCheck }, { id: 'welcome', label: 'تجارب Pro الجديدة', icon: Sparkles }, { id: 'support', label: 'مركز المساعدة', icon: MessageCircle }, { id: 'communications', label: 'الإشعارات والمحتوى', icon: MessageCircle }] as const).map(item => <button key={item.id} style={{ ...button, background: tab === item.id ? '#244c82' : '#fff', color: tab === item.id ? '#fff' : '#243044', borderColor: tab === item.id ? '#244c82' : '#dce1e8' }} onClick={() => setTab(item.id)}><item.icon size={16}/>{item.label}{item.id === 'welcome' && welcomeTrials.filter(row => row.status === 'pending').length > 0 ? <span style={{background:'#b42318',color:'#fff',borderRadius:20,padding:'1px 7px',fontSize:11}}>{welcomeTrials.filter(row => row.status === 'pending').length}</span> : null}</button>)}
     </nav>
     {error && <div style={{ ...panel, color: '#b42318', marginBottom: 14 }}>{error}</div>}
     {welcomeTrials.some(row => row.status === 'pending') && <div style={{ ...panel, borderColor: '#f0c36d', background: '#fffaf0', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><div><b>فيه {welcomeTrials.filter(row => row.status === 'pending').length} حساب جديد مستني موافقتك على تجربة Pro</b><p style={{ ...muted, margin: '5px 0 0' }}>راجع الحسابات ووافق أو ارفض تفعيل الفترة المجانية.</p></div><button style={{ ...button, background: '#244c82', color: '#fff' }} onClick={() => setTab('welcome')}>مراجعة الطلبات</button></div>}
     {loading && <p style={muted}>جاري تحديث البيانات...</p>}
     {tab === 'welcome' && <div style={{ display: 'grid', gap: 12 }}>{welcomeTrials.map(row => <article key={row.id} style={{ ...panel, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}><div><b>#{row.id} · {row.full_name}</b><p style={muted}>{row.email || '—'} · {date(row.created_at)} · تنتهي التجربة: {date(row.expires_at)}</p><small style={muted}>الحالة: {row.status} · {row.referred_by_id ? 'Referrer #' + row.referred_by_id : 'بدون إحالة'}</small></div>{row.status === 'pending' && <div style={{display:'flex',gap:8}}><button style={{...button,background:'#e9f7ef',color:'#176b3a'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'approve')}><Check size={15}/> تأكيد</button><button style={{...button,color:'#b42318'}} disabled={loading} onClick={()=>void reviewWelcomeTrial(row.id,'reject')}><X size={15}/> رفض</button></div>}</article>)}{welcomeTrials.length===0 && <div style={panel}>لا توجد حسابات جديدة للمراجعة.</div>}</div>}
     {tab === 'support' && <SupportCenter mode="admin" token={adminToken}/>} 
+    {tab === 'communications' && <AdminCommunications token={adminToken}/>} 
+    {tab === 'overview' && <div style={{ ...panel, marginBottom: 14, borderColor: '#b9d6c7' }}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <div><b>🎁 تفعيل أسبوع مجاني لجميع المدرسين</b><p style={muted}>يعرض نافذة عرض للجميع لمدة 7 أيام من لحظة التفعيل. لا يغيّر الاشتراكات أو تواريخ انتهاء الباقات الحالية.</p></div>
+        <button style={{...button,background:'#176b4d',color:'#fff',border:0}} disabled={loading} onClick={async()=>{if(!window.confirm('تفعيل عرض الأسبوع المجاني لجميع المدرسين الآن؟'))return;setLoading(true);setError('');try{const result=await activateAdminWeeklyTrial(adminToken);setError('تم تفعيل العرض حتى: '+date(result.expires_at));}catch(e){setError(e instanceof Error?e.message:'تعذر تفعيل العرض');}finally{setLoading(false);}}}>تفعيل أسبوع مجاني</button>
+      </div>
+    </div>}
     {tab === 'overview' && <div style={{ ...panel, marginBottom: 14 }}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}>
         <div><b>رسالة تثبيت التطبيق للمستخدمين</b><p style={muted}>فعّل الرسالة لعرضها داخل حسابات المستخدمين، أو أوقفها في أي وقت.</p></div>

@@ -310,3 +310,77 @@ def test_five_day_trial_request_expires_from_admin_review_after_five_days(monkey
         headers={"X-Admin-Key": "test-admin-secret"},
     )
     assert review.status_code == 409
+
+
+def test_admin_notifications_are_private_to_authenticated_teacher_and_read_state_is_per_account(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    client = build_client()
+    first = client.post("/api/auth/register", json={
+        "full_name": "Teacher First", "email": "first-notify@example.com", "password": "StrongPass123",
+    }).json()
+    second = client.post("/api/auth/register", json={
+        "full_name": "Teacher Second", "email": "second-notify@example.com", "password": "StrongPass123",
+    }).json()
+    assert client.get("/api/teacher/notifications").status_code == 401
+    created = client.post("/api/admin/notifications", headers={"X-Admin-Key": "test-admin-secret"}, json={
+        "title": "Platform update", "body": "A new feature is available.", "audience": "all", "type": "info",
+    })
+    assert created.status_code == 200
+    notification_id = created.json()["id"]
+    first_headers = {"Authorization": f"Bearer {first['access_token']}"}
+    second_headers = {"Authorization": f"Bearer {second['access_token']}"}
+    first_items = client.get("/api/teacher/notifications", headers=first_headers).json()
+    assert first_items["unread_count"] == 1
+    assert first_items["items"][0]["read"] is False
+    assert client.post(f"/api/teacher/notifications/{notification_id}/read", headers=first_headers).status_code == 200
+    assert client.get("/api/teacher/notifications", headers=first_headers).json()["unread_count"] == 0
+    second_items = client.get("/api/teacher/notifications", headers=second_headers).json()
+    assert second_items["unread_count"] == 1
+    assert client.delete(f"/api/admin/notifications/{notification_id}", headers={"X-Admin-Key": "test-admin-secret"}).status_code == 200
+    assert client.get("/api/teacher/notifications", headers=second_headers).json()["items"] == []
+
+
+def test_public_hub_only_exposes_published_posts_and_admin_can_manage(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    client = build_client()
+    assert client.post("/api/admin/posts", json={"title": "No auth", "body": "blocked"}).status_code == 401
+    headers = {"X-Admin-Key": "test-admin-secret"}
+    draft = client.post("/api/admin/posts", headers=headers, json={
+        "title": "Draft", "body": "Hidden draft", "type": "guide", "published": False,
+    })
+    assert draft.status_code == 200
+    assert client.get("/api/public/posts").json() == []
+    published = client.post("/api/admin/posts", headers=headers, json={
+        "title": "Welcome", "body": "Public lesson tips", "type": "guide", "published": True,
+    })
+    assert published.status_code == 200
+    posts = client.get("/api/public/posts").json()
+    assert len(posts) == 1 and posts[0]["title"] == "Welcome"
+    updated = client.put(f"/api/admin/posts/{published.json()['id']}", headers=headers, json={
+        "title": "Welcome updated", "body": "New text", "type": "update", "published": True,
+    })
+    assert updated.status_code == 200
+    assert client.get("/api/public/posts").json()[0]["title"] == "Welcome updated"
+    assert client.delete(f"/api/admin/posts/{published.json()['id']}", headers=headers).status_code == 200
+    assert client.get("/api/public/posts").json() == []
+
+
+def test_admin_weekly_promo_is_seven_days_and_does_not_mutate_subscriptions(monkeypatch):
+    monkeypatch.setenv("DARSANA_ADMIN_KEY", "test-admin-secret")
+    client = build_client()
+    account = client.post("/api/auth/register", json={
+        "full_name": "Promo Teacher", "email": "promo-teacher@example.com", "password": "StrongPass123",
+    }).json()
+    before = client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {account['access_token']}"}).json()
+    unauth = client.post("/api/admin/weekly-trial/activate", json={})
+    assert unauth.status_code == 401
+    activated = client.post("/api/admin/weekly-trial/activate", headers={"X-Admin-Key": "test-admin-secret"}, json={})
+    assert activated.status_code == 200
+    assert activated.json()["affected"] == 1
+    promo = client.get("/api/public/weekly-trial").json()
+    assert promo["active"] is True
+    remaining = datetime.fromisoformat(promo["expires_at"].replace("Z", "+00:00")) - datetime.now(timezone.utc)
+    assert timedelta(days=6, hours=23) <= remaining <= timedelta(days=7, seconds=2)
+    after = client.get("/api/subscriptions/me", headers={"Authorization": f"Bearer {account['access_token']}"}).json()
+    assert after["plan"] == before["plan"]
+    assert after["expires_at"] == before["expires_at"]

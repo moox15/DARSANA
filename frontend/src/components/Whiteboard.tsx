@@ -304,25 +304,51 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   };
   const uploadPdf = async (file?: File) => {
     if (!requirePlus() || !file) return;
-    if (file.type !== 'application/pdf') { alert(t('من فضلك اختار ملف PDF.', 'Please choose a PDF file.')); return; }
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      alert(t('من فضلك اختار ملف PDF صالح.', 'Please choose a valid PDF file.')); return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      alert(t('الحد الأقصى لحجم ملف PDF هو 25 ميجابايت.', 'PDF files are limited to 25 MB.')); return;
+    }
     try {
       const bytes = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const loadingTask = pdfjsLib.getDocument({ data: bytes, stopAtErrors: true });
+      const pdf = await loadingTask.promise;
+      if (!pdf.numPages || pdf.numPages > 100) {
+        await pdf.destroy();
+        throw new Error('PDF page count is outside the supported limit');
+      }
       const rendered: BoardPage[] = [];
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const p = await pdf.getPage(i);
-        const viewport = p.getViewport({ scale: 1.35 });
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) continue;
-        canvas.width = viewport.width; canvas.height = viewport.height;
-        await p.render({ canvasContext: ctx, viewport }).promise;
-        rendered.push({ id: i, items: [], background: canvas.toDataURL('image/png') });
+      try {
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale: 1.15 });
+          if (viewport.width * viewport.height > 1600000) {
+            page.cleanup();
+            throw new Error('PDF page dimensions are too large');
+          }
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) { page.cleanup(); continue; }
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          const background = canvas.toDataURL('image/jpeg', 0.86);
+          rendered.push({ id: i, items: [], background });
+          canvas.width = 0; canvas.height = 0;
+          page.cleanup();
+        }
+      } finally {
+        await pdf.destroy();
       }
       if (!rendered.length) throw new Error('No pages rendered');
       setPages(rendered); setActivePageIndex(0); setHistory([]); setRedo([]);
-    } catch { alert(t('تعذر فتح الملف. جرّب ملف PDF آخر.', 'Could not open this PDF. Try another file.')); }
-    finally { if (fileRef.current) fileRef.current.value = ''; }
+    } catch (error) {
+      console.error('DARSANA PDF import failed:', error);
+      alert(t('تعذر فتح الملف أو أن حجمه/عدد صفحاته أكبر من الحد المسموح. جرّب ملفًا أصغر أو أعد تصديره.', 'Could not open this PDF, or it exceeds the supported size/page limits. Try a smaller or re-exported file.'));
+    } finally {
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
   const drawItemsToCanvas = (ctx: CanvasRenderingContext2D, pageItems: DrawItem[]) => {
     pageItems.forEach(item => {
@@ -332,16 +358,67 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const x = item.x || 0, y = item.y || 0;
       if (item.emoji) {
-        ctx.font = `${item.width || 42}px sans-serif`; ctx.fillText(item.text || '⭐', x, y + (item.width || 42)); ctx.restore(); return;
+        ctx.font = `${item.width || 42}px sans-serif`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(item.text || '⭐', x, y + (item.width || 42));
+        ctx.restore(); return;
+      }
+      if (item.tool === 'text') {
+        const fontSize = item.fontSize || item.width || 22;
+        const fontStyle = (item.fontStyle || 'normal').includes('bold') ? 'bold ' : '';
+        const italic = (item.fontStyle || '').includes('italic') ? 'italic ' : '';
+        ctx.font = `${italic}${fontStyle}${fontSize}px ${item.fontFamily || 'Arial'}`;
+        ctx.textAlign = item.align || 'right';
+        ctx.textBaseline = 'top';
+        const maxWidth = 420;
+        const lines = (item.text || '').split(/\\r?\\n/);
+        lines.forEach((paragraph, paragraphIndex) => {
+          let line = '';
+          const words = paragraph.split(/\\s+/);
+          let lineIndex = 0;
+          for (const word of words) {
+            const candidate = line ? line + ' ' + word : word;
+            if (line && ctx.measureText(candidate).width > maxWidth) {
+              ctx.fillText(line, x, y + (paragraphIndex + lineIndex) * fontSize * 1.35);
+              line = word; lineIndex++;
+            } else line = candidate;
+          }
+          if (line) ctx.fillText(line, x, y + (paragraphIndex + lineIndex) * fontSize * 1.35);
+        });
+        ctx.restore(); return;
       }
       if (item.tool === 'shape') {
-        if (item.shape === 'rect') { ctx.beginPath(); ctx.roundRect(x, y, 110, 70, 8); ctx.stroke(); }
-        else if (item.shape === 'circle') { ctx.beginPath(); ctx.arc(x + 45, y + 35, 38, 0, Math.PI * 2); ctx.stroke(); }
-        else if (item.shape === 'star') {
-          ctx.beginPath(); for (let i = 0; i < 10; i++) { const radius = i % 2 ? 18 : 40; const angle = -Math.PI / 2 + i * Math.PI / 5; const px = x + 40 + Math.cos(angle) * radius; const py = y + 40 + Math.sin(angle) * radius; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath(); ctx.stroke();
-        } else if (item.shape === 'arrow' && (item.points || []).length >= 4) {
-          const pts = item.points || []; ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); ctx.lineTo(pts[2], pts[3]); ctx.stroke();
-          const angle = Math.atan2(pts[3] - pts[1], pts[2] - pts[0]); ctx.beginPath(); ctx.moveTo(pts[2], pts[3]); ctx.lineTo(pts[2] - 15 * Math.cos(angle - Math.PI / 6), pts[3] - 15 * Math.sin(angle - Math.PI / 6)); ctx.lineTo(pts[2] - 15 * Math.cos(angle + Math.PI / 6), pts[3] - 15 * Math.sin(angle + Math.PI / 6)); ctx.closePath(); ctx.fill();
+        if (item.shape === 'arrow' && (item.points || []).length >= 4) {
+          const pts = item.points || [];
+          ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); ctx.lineTo(pts[2], pts[3]); ctx.stroke();
+          const angle = Math.atan2(pts[3] - pts[1], pts[2] - pts[0]);
+          ctx.beginPath(); ctx.moveTo(pts[2], pts[3]);
+          ctx.lineTo(pts[2] - 15 * Math.cos(angle - Math.PI / 6), pts[3] - 15 * Math.sin(angle - Math.PI / 6));
+          ctx.lineTo(pts[2] - 15 * Math.cos(angle + Math.PI / 6), pts[3] - 15 * Math.sin(angle + Math.PI / 6));
+          ctx.closePath(); ctx.fill();
+          ctx.restore(); return;
+        }
+        const centerX = item.shape === 'circle' || item.shape === 'oval' ? (item.shape === 'circle' ? 45 : 55) : 40;
+        const centerY = item.shape === 'circle' || item.shape === 'oval' ? 35 : 40;
+        ctx.translate(x + centerX, y + centerY);
+        ctx.rotate((item.rotation || 0) * Math.PI / 180);
+        ctx.scale(item.scaleX || 1, item.scaleY || 1);
+        if (item.shape === 'rect') {
+          ctx.beginPath(); ctx.roundRect(-40, -35, 110, 70, 8); ctx.stroke();
+        } else if (item.shape === 'circle') {
+          ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.stroke();
+        } else if (item.shape === 'oval') {
+          ctx.beginPath(); ctx.ellipse(0, 0, 55, 35, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (item.shape === 'triangle' || item.shape === 'diamond' || item.shape === 'star') {
+          const points = item.shape === 'triangle' ? 3 : item.shape === 'diamond' ? 4 : 10;
+          ctx.beginPath();
+          for (let i = 0; i < points; i++) {
+            const radius = item.shape === 'star' && i % 2 ? 18 : 40;
+            const angle = -Math.PI / 2 + i * Math.PI * 2 / points;
+            const px = Math.cos(angle) * radius, py = Math.sin(angle) * radius;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath(); ctx.stroke();
         }
         ctx.restore(); return;
       }
