@@ -38,7 +38,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const request = useCallback(async <T,>(path: string, init?: RequestInit) => apiRequest<T>(path, { ...init, headers: { ...headers, ...(init?.headers || {}) } }), [token]);
 
   const createSession = async () => {
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setMessages([]); cursorRef.current = 0; pendingIceRef.current = []; pendingOfferRef.current = null;
     try {
       const next = await request<Room>('/api/live-classroom/sessions', { method: 'POST', body: JSON.stringify({ title: t('حصة مباشرة', 'Live classroom') }) });
       setRoom(next);
@@ -68,7 +68,10 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const ensurePeer = async () => {
-    if (peerRef.current) return peerRef.current;
+    if (peerRef.current && localStreamRef.current) return peerRef.current;
+    if (peerRef.current) peerRef.current.close();
+    peerRef.current = null;
+    videoSenderRef.current = null;
     const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
     peerRef.current = pc;
     const remote = new MediaStream();
@@ -76,7 +79,10 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     pc.ontrack = event => {
       const incoming = event.streams[0]?.getTracks() || [event.track];
       incoming.forEach(track => { if (!remote.getTracks().some(item => item.id === track.id)) remote.addTrack(track); });
-      setRemoteReady(true);
+      if (event.track.kind === 'video') {
+        event.track.onunmute = () => setRemoteReady(true);
+        event.track.onmute = () => setRemoteReady(false);
+      }
     };
     pc.onicecandidate = event => {
       if (event.candidate) void sendSignal('ice', event.candidate.toJSON()).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
@@ -86,7 +92,14 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       if (pc.connectionState === 'failed') setError(t('تعذر الاتصال. قد تحتاج الشبكة إلى إعداد TURN.', 'Connection failed. This network may require TURN configuration.'));
       if (pc.connectionState === 'disconnected') setNotice(t('الاتصال انقطع مؤقتًا، بنحاول نرجعه.', 'Connection interrupted; waiting to reconnect.'));
     };
-    const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    let media: MediaStream;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } catch (error) {
+      pc.close();
+      peerRef.current = null;
+      throw error;
+    }
     localStreamRef.current = media;
     media.getAudioTracks().forEach(track => pc.addTrack(track, media));
     videoSenderRef.current = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
@@ -113,6 +126,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       }
       setNotice(t('الميكروفون جاهز. في انتظار الطرف الآخر...', 'Microphone ready. Waiting for the other participant...'));
     } catch (e) {
+      peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
+      localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
       setError(e instanceof Error ? e.message : t('تعذر تشغيل الميكروفون', 'Could not start microphone'));
       setConnected(false);
     } finally { setBusy(false); }
@@ -216,6 +231,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
     screenStreamRef.current?.getTracks().forEach(track => track.stop()); screenStreamRef.current = null;
     remoteStreamRef.current = null;
+    pendingIceRef.current = []; pendingOfferRef.current = null;
     setConnected(false); setSharing(false); setRemoteReady(false);
   };
 
@@ -234,8 +250,9 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       screenStreamRef.current = stream;
       const pc = peerRef.current;
-      if (!pc || !videoSenderRef.current) throw new Error(t('ابدأ الاتصال قبل مشاركة الشاشة', 'Connect before sharing your screen'));
-      for (const track of stream.getVideoTracks()) await videoSenderRef.current.replaceTrack(track);
+      const sender = videoSenderRef.current;
+      if (!pc || !sender) throw new Error(t('ابدأ الاتصال قبل مشاركة الشاشة', 'Connect before sharing your screen'));
+      for (const track of stream.getVideoTracks()) await sender.replaceTrack(track);
       stream.getVideoTracks().forEach(track => { track.onended = () => stopShare(); });
       setSharing(true);
     } catch (e) {
