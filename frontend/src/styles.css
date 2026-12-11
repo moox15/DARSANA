@@ -366,3 +366,41 @@
 .live-footnote{justify-content:center;margin:20px 0 0}
 @media(max-width:900px){.live-layout{grid-template-columns:1fr}.live-chat-panel{min-height:240px}.live-messages{max-height:230px}}
 @media(max-width:600px){.live-page{padding:15px 10px}.live-panel,.live-main-panel,.live-chat-panel{padding:15px}.live-video-grid{grid-template-columns:1fr}.live-video-card,.live-video-card video{min-height:190px}.live-room-heading h1{font-size:16px}.live-invite{align-items:flex-start;flex-direction:column}.live-approval{align-items:flex-start;flex-direction:column}.live-approval>div:last-child{width:100%}.live-approval button{flex:1}.live-controls>*{flex:1}.live-header{margin-bottom:14px}}
+
+
+/* Live classroom focus mode: expand the shared board without leaving the room. */
+.live-focus-board-area{position:relative;min-width:0}
+.live-focus-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.live-focus-actions>span{font-size:11px;font-weight:800;color:#617368}
+.live-board-view{margin-top:0!important;padding:12px;border:1px solid #dce5df;border-radius:14px;background:#fff;min-width:0}
+.live-board-label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.live-board-label b{font-size:12px}.live-board-label small{font-size:10px;color:#849187}
+.live-board-view>img{display:block;width:100%;height:auto;max-height:calc(100vh - 170px);object-fit:contain;border-radius:8px;background:#fff}
+.live-focus-mode{position:fixed!important;inset:0!important;z-index:10000!important;width:100vw!important;height:100vh!important;max-width:none!important;min-height:0!important;margin:0!important;padding:10px!important;overflow:auto!important;background:#eef2ee!important;box-sizing:border-box}
+.live-focus-mode .live-header,.live-focus-mode .live-chat-panel,.live-focus-mode .live-room-heading,.live-focus-mode .live-invite,.live-focus-mode .live-approval,.live-focus-mode .live-waiting,.live-focus-mode .live-video-grid,.live-focus-mode .live-controls,.live-focus-mode .live-notice,.live-focus-mode .live-error,.live-focus-mode .live-security,.live-focus-mode .live-footnote{display:none!important}
+.live-focus-mode .live-layout{display:block!important;width:100%;height:100%;margin:0!important}
+.live-focus-mode .live-main-panel{width:100%;height:100%;min-height:0;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+.live-focus-mode .live-focus-board-area{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px}
+.live-focus-mode .live-focus-actions{flex:0 0 auto;margin:0;padding:2px 4px}
+.live-focus-mode .live-focus-actions>span{display:none}
+.live-focus-mode .live-board-view{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px!important;border:0!important;border-radius:10px!important;box-shadow:0 2px 14px #1d342414}
+.live-focus-mode .live-board-label{flex:0 0 auto}
+.live-focus-mode .live-board-view>img{flex:1;min-height:0;width:100%;height:100%;max-height:none;object-fit:contain}
+.live-focus-board{flex:1;min-height:0;height:100%;display:flex;flex-direction:column;width:100%;max-width:none!important;margin:0!important;padding:0!important}
+.live-focus-board .board-heading,.live-focus-board .recording-strip,.live-focus-board .success-message,.live-focus-board .board-popover-panels,.live-focus-board .page-tabs,.live-focus-board .page-controls,.live-focus-board .board-bottom-note{display:none!important}
+.live-focus-board .board-toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:flex-start;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff;box-shadow:0 2px 12px #1d342414}
+.live-focus-board .canvas-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;margin:0;padding:8px;border-radius:10px;background:#fff;box-sizing:border-box}
+.live-focus-board .canvas-topline{display:none}
+.live-focus-board .canvas-stage{flex:1;width:100%!important;height:calc(100vh - 165px)!important;min-height:300px!important;max-width:none!important;margin:0 auto;background-size:24px 24px}
+@media(max-width:760px){.live-focus-mode{padding:6px!important}.live-focus-board .board-toolbar{gap:6px;padding:7px}.live-focus-board .tool-group button{width:42px;height:40px}.live-focus-board .board-size-control{min-width:105px}.live-focus-board .board-size-control input{width:55px}.live-focus-board .canvas-wrap{padding:4px}.live-focus-board .canvas-stage{height:calc(100vh - 145px)!important}.live-focus-mode .live-board-view>img{max-height:none}}
+
+/* Standalone whiteboard focus mode shares the classroom's clean, full-viewport board layout. */
+.board-focus-standalone{display:flex!important;flex-direction:column!important;position:fixed!important;inset:0!important;z-index:10000!important;width:100vw!important;height:100vh!important;min-height:0!important;overflow:auto!important;padding:10px!important;box-sizing:border-box!important;background:#eef2ee!important}
+.board-focus-standalone .board-heading,.board-focus-standalone .recording-strip,.board-focus-standalone .success-message,.board-focus-standalone .board-popover-panels,.board-focus-standalone .page-tabs,.board-focus-standalone .page-controls,.board-focus-standalone .board-bottom-note{display:none!important}
+.board-focus-standalone .board-toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff;box-shadow:0 2px 12px #1d342414}
+.board-focus-standalone .canvas-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;margin:0;padding:8px;border-radius:10px;background:#fff;box-sizing:border-box}
+.board-focus-standalone .canvas-topline{display:none}
+.board-focus-standalone .canvas-stage{width:100%!important;height:calc(100vh - 165px)!important;min-height:300px!important;max-width:none!important;margin:0 auto}
+@media(max-width:760px){.board-focus-standalone{padding:6px!important}.board-focus-standalone .board-toolbar{gap:6px;padding:7px}.board-focus-standalone .tool-group button{width:42px;height:40px}.board-focus-standalone .board-size-control{min-width:105px}.board-focus-standalone .board-size-control input{width:55px}.board-focus-standalone .canvas-wrap{padding:4px}.board-focus-standalone .canvas-stage{height:calc(100vh - 145px)!important}}
+
+.board-focus-exit{position:fixed;top:10px;right:12px;z-index:10002;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #dce5df;border-radius:10px;background:#fff;color:#183f37;font-weight:800;box-shadow:0 2px 12px #1d342414}
