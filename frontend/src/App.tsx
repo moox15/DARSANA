@@ -99,7 +99,7 @@ export default function App() {
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   useEffect(() => { getInstallAnnouncement().then(setPublicInstallAnnouncement).catch(() => {}); getWeeklyTrialState().then(setWeeklyTrial).catch(() => {}); getPublicPosts().then(setPublicPosts).catch(() => {}); }, []);
   const isAdminRoute = window.location.pathname === '/admin/subscriptions';
-  const classroomInviteToken = window.location.pathname.match(/^\\/classroom\\/([^/]+)\\/?$/)?.[1] || '';
+  const classroomInviteToken = window.location.pathname.startsWith('/classroom/') ? window.location.pathname.split('/')[2] || '' : '';
   const refreshSubscription = async () => {
     if (!subscriptionToken) { setPlan('free'); return; }
     try { const status = await getSubscription(subscriptionToken); setPlan(status.plan); setWelcomeTrialExpiresAt(status.welcome_trial_expires_at || null); const expiry = status.welcome_trial_expires_at || ''; const dismissed = expiry ? localStorage.getItem('darsana-welcome-dismissed-' + expiry) === '1' : true; setShowWelcomeTrialModal(Boolean(expiry && new Date(expiry).getTime() > Date.now() && status.welcome_trial_review_status === 'pending' && !dismissed)); }
