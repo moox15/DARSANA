@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff, Wifi } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff } from 'lucide-react';
 import { apiRequest } from '../sharedApi';
 
 type Room = { id: number; title: string; student_name: string; status: 'waiting' | 'active' | 'ended'; expires_at: string; invite_token?: string; invite_url?: string };
@@ -22,6 +22,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [remoteReady, setRemoteReady] = useState(false);
   const peerRef = useRef<RTCPeerConnection | null>(null);
+  const videoSenderRef = useRef<RTCRtpSender | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
@@ -88,6 +89,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     localStreamRef.current = media;
     media.getAudioTracks().forEach(track => pc.addTrack(track, media));
+    videoSenderRef.current = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     setConnected(true);
     return pc;
   };
@@ -201,7 +203,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     if (!room) return;
     setBusy(true); setError('');
     try {
-      const updated = await request<Room>(teacherPath + '/' + action, { method: 'POST' });
+      const updated = await request<Room>(teacherPath + '/action/' + action, { method: 'POST' });
       setRoom(updated);
       if (action === 'approve') setNotice(t('وافقت على دخول الطالب. اضغط بدء الاتصال.', 'Student approved. Start the connection when ready.'));
       if (action === 'decline' || action === 'end') cleanup();
@@ -210,7 +212,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const cleanup = () => {
-    peerRef.current?.close(); peerRef.current = null;
+    peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
     localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
     screenStreamRef.current?.getTracks().forEach(track => track.stop()); screenStreamRef.current = null;
     remoteStreamRef.current = null;
@@ -232,7 +234,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       screenStreamRef.current = stream;
       const pc = peerRef.current;
-      if (pc) stream.getVideoTracks().forEach(track => pc.addTrack(track, stream));
+      if (!pc || !videoSenderRef.current) throw new Error(t('ابدأ الاتصال قبل مشاركة الشاشة', 'Connect before sharing your screen'));
+      for (const track of stream.getVideoTracks()) await videoSenderRef.current.replaceTrack(track);
       stream.getVideoTracks().forEach(track => { track.onended = () => stopShare(); });
       setSharing(true);
     } catch (e) {
@@ -241,12 +244,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const stopShare = () => {
-    const pc = peerRef.current;
-    screenStreamRef.current?.getTracks().forEach(track => {
-      const sender = pc?.getSenders().find(item => item.track?.id === track.id);
-      if (sender) pc?.removeTrack(sender);
-      track.stop();
-    });
+    screenStreamRef.current?.getTracks().forEach(track => { track.stop(); });
+    void videoSenderRef.current?.replaceTrack(null);
     screenStreamRef.current = null;
     setSharing(false);
   };
