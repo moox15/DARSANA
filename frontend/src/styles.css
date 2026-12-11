@@ -403,7 +403,7 @@
 .board-focus-standalone .canvas-stage{width:100%!important;height:calc(100vh - 165px)!important;min-height:300px!important;max-width:none!important;margin:0 auto}
 @media(max-width:760px){.board-focus-standalone{padding:6px!important}.board-focus-standalone .board-toolbar{gap:6px;padding:7px}.board-focus-standalone .tool-group button{width:42px;height:40px}.board-focus-standalone .board-size-control{min-width:105px}.board-focus-standalone .board-size-control input{width:55px}.board-focus-standalone .canvas-wrap{padding:4px}.board-focus-standalone .canvas-stage{height:calc(100vh - 145px)!important}}
 
-.board-focus-exit{position:fixed;top:10px;right:12px;z-index:10002;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #dce5df;border-radius:10px;background:#fff;color:#183f37;font-weight:800;box-shadow:0 2px 12px #1d342414}
+.board-focus-exit{position:fixed;right:14px;bottom:14px;top:auto;z-index:25;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #dce5df;border-radius:10px;background:#fff;color:#183f37;font-weight:800;box-shadow:0 2px 12px #1d342414;max-width:calc(100vw - 28px)}
 
 
 /* Responsive quality pass: shared layouts, forms, subscription cards and classroom tools. */
