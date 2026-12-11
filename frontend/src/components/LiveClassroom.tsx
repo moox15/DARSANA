@@ -36,7 +36,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const request = useCallback(async <T,>(path: string, init?: RequestInit) => {
     const requestHeaders = new Headers(init?.headers);
     if (token) requestHeaders.set('Authorization', 'Bearer ' + token);
-    return apiRequest<T>(path, { ...init, headers: requestHeaders });
+    return apiRequest<T>(path, { ...init, headers: Object.fromEntries(requestHeaders.entries()) });
   }, [token]);
 
   const createSession = async () => {
