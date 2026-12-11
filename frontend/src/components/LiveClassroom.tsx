@@ -154,13 +154,13 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     const pc = peerRef.current;
     if (!pc) return;
     if (signal.kind === 'offer' && mode === 'student') {
-      await pc.setRemoteDescription(signal.payload as RTCSessionDescriptionInit);
+      await pc.setRemoteDescription(signal.payload as unknown as RTCSessionDescriptionInit);
       await flushIce(pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await sendSignal('answer', answer.toJSON());
+      await sendSignal('answer', { type: answer.type, sdp: answer.sdp || '' });
     } else if (signal.kind === 'answer' && mode === 'teacher') {
-      await pc.setRemoteDescription(signal.payload as RTCSessionDescriptionInit);
+      await pc.setRemoteDescription(signal.payload as unknown as RTCSessionDescriptionInit);
       await flushIce(pc);
     }
   };
