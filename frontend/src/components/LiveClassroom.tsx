@@ -63,6 +63,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const connectInFlightRef = useRef(false);
+  const autoConnectRoomRef = useRef<number | null>(null);
   const invitePath = '/api/live-classroom/invite/' + encodeURIComponent(inviteToken);
 
   useEffect(() => {
@@ -297,7 +298,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   useEffect(() => {
-    if (!room || room.status !== 'active' || connected || busy || connectInFlightRef.current) return;
+    if (!room || room.status !== 'active' || connected || busy || connectInFlightRef.current || autoConnectRoomRef.current === room.id) return;
+    autoConnectRoomRef.current = room.id;
     void connect();
   }, [room?.id, room?.status, connected, busy, mode]);
 
