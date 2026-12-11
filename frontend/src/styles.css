@@ -521,3 +521,19 @@ table{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Student live-board focus: keep the teacher's full board readable on portrait phones. */
+.live-focus-mode .live-board-view{overflow:auto!important;overscroll-behavior:contain}
+.live-focus-mode .live-board-view>img{
+  flex:0 0 auto!important;
+  width:auto!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  align-self:center;
+}
+@media(max-width:760px){
+  .live-focus-mode .live-board-view>img{height:calc(100dvh - 92px)!important}
+}
