@@ -81,10 +81,11 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     pc.ontrack = event => {
       const incoming = event.streams[0]?.getTracks() || [event.track];
       incoming.forEach(track => { if (!remote.getTracks().some(item => item.id === track.id)) remote.addTrack(track); });
-      if (event.track.kind === 'video') {
-        event.track.onunmute = () => setRemoteReady(true);
-        event.track.onmute = () => setRemoteReady(false);
-      }
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remote;
+      event.track.onunmute = () => setRemoteReady(true);
+      event.track.onmute = () => setRemoteReady(
+        remote.getTracks().some(track => track.readyState === 'live' && !track.muted && track.id !== event.track.id)
+      );
     };
     pc.onicecandidate = event => {
       if (event.candidate) void sendSignal('ice', event.candidate.toJSON() as unknown as Record<string, unknown>).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
@@ -192,7 +193,12 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   }, [room?.id, room?.status, mode, teacherPath, invitePath, request]);
 
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStreamRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      if (remoteReady) void remoteVideoRef.current.play().catch(() => {
+        setNotice(t('لو الصوت لم يعمل، اضغط بدء الاتصال مرة أخرى للسماح بتشغيل الصوت.', 'If audio does not play, tap Connect audio again to allow playback.'));
+      });
+    }
   }, [remoteReady, connected]);
 
   useEffect(() => {
