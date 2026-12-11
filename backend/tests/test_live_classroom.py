@@ -1,4 +1,5 @@
 import hashlib
+from datetime import datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 
 import pytest
@@ -45,6 +46,7 @@ def live_client():
         db.commit()
 
     with TestClient(app) as client:
+        client.testing_session = TestingSession
         yield client
 
     app.dependency_overrides.clear()
@@ -129,3 +131,55 @@ def test_signaling_is_separated_by_sender_and_invite_is_revoked_on_end(live_clie
 def test_live_classroom_requires_teacher_authentication(live_client):
     response = live_client.post("/api/live-classroom/sessions", json={})
     assert response.status_code == 401
+
+
+def test_standard_plans_get_five_minutes_after_approval(live_client):
+    created = live_client.post(
+        "/api/live-classroom/sessions",
+        json={},
+        headers=teacher_headers(),
+    )
+    room = created.json()
+    joined = live_client.post(
+        f"/api/live-classroom/invite/{room['invite_token']}/join",
+        json={"student_name": "Student One"},
+    )
+    assert joined.status_code == 200
+    before = datetime.now(timezone.utc)
+    approved = live_client.post(
+        f"/api/live-classroom/sessions/{room['id']}/action/approve",
+        headers=teacher_headers(),
+    )
+    assert approved.status_code == 200
+    expiry = datetime.fromisoformat(approved.json()["expires_at"].replace("Z", "+00:00"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    remaining = (expiry - before).total_seconds()
+    assert 295 <= remaining <= 301
+
+
+def test_pro_live_session_has_no_practical_time_limit(live_client):
+    with live_client.testing_session() as db:
+        account = db.query(SubscriptionAccount).first()
+        account.active_plan = "pro_live"
+        account.expires_at = datetime.now(timezone.utc) + timedelta(days=30)
+        db.commit()
+
+    created = live_client.post(
+        "/api/live-classroom/sessions",
+        json={},
+        headers=teacher_headers(),
+    )
+    room = created.json()
+    joined = live_client.post(
+        f"/api/live-classroom/invite/{room['invite_token']}/join",
+        json={"student_name": "Student One"},
+    )
+    assert joined.status_code == 200
+    approved = live_client.post(
+        f"/api/live-classroom/sessions/{room['id']}/action/approve",
+        headers=teacher_headers(),
+    )
+    assert approved.status_code == 200
+    expiry = datetime.fromisoformat(approved.json()["expires_at"].replace("Z", "+00:00"))
+    assert expiry.year == 9999

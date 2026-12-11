@@ -125,7 +125,7 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
   const t = (ar: string, en: string) => english ? en : ar;
   const requireAccount = () => { if (!guestMode) return true; onLogin?.(); return false; };
   const requirePlus = () => { if (!requireAccount()) return false; if (plan !== 'free') return true; alert(t('الميزة دي متاحة في باقة Plus وPro. اشترك لفتحها.','This feature is available in Plus and Pro. Upgrade to unlock it.')); return false; };
-  const requirePro = () => { if (!requireAccount()) return false; if (plan === 'pro') return true; alert(t('تسجيل الشرح والمايك متاحان حصريًا في باقة Pro.','Lesson recording and microphone controls are exclusive to Pro.')); return false; };
+  const requirePro = () => { if (!requireAccount()) return false; if (plan === 'pro' || plan === 'pro_live') return true; alert(t('تسجيل الشرح والمايك متاحان حصريًا في باقة Pro.','Lesson recording and microphone controls are exclusive to Pro.')); return false; };
   const activePage = pages[activePageIndex] || pages[0];
   const items = activePage?.items || [];
   const updateItems = (next: DrawItem[] | ((old: DrawItem[]) => DrawItem[])) => {

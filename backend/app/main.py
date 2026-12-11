@@ -23,7 +23,7 @@ from .schemas import (
 )
 
 
-PLAN_PRICES = {"plus": 50, "pro": 100}
+PLAN_PRICES = {"plus": 50, "pro": 100, "pro_live": 150}
 
 
 def token_hash(token: str) -> str:
@@ -165,7 +165,7 @@ def create_app() -> FastAPI:
             f"Bearer {subscription_token}" if subscription_token else None,
             db,
         )
-        if current_plan(account) not in {"plus", "pro"}:
+        if current_plan(account) not in {"plus", "pro", "pro_live"}:
             raise HTTPException(status_code=402, detail="An active Plus or Pro subscription is required")
         return account
 
@@ -310,7 +310,7 @@ def create_app() -> FastAPI:
     def assign_teacher_plan(account_id: int, payload: dict, authorization: str | None = Header(default=None), x_admin_key: str | None = Header(default=None, alias="X-Admin-Key"), db: Session = Depends(get_db)):
         require_admin(x_admin_key, authorization)
         plan = payload.get("plan"); days = payload.get("days", 30)
-        if plan not in {"plus", "pro", "free"} or not isinstance(days, int) or not 1 <= days <= 3650:
+        if plan not in {"plus", "pro", "pro_live", "free"} or not isinstance(days, int) or not 1 <= days <= 3650:
             raise HTTPException(status_code=422, detail="Invalid plan or duration")
         account = db.get(SubscriptionAccount, account_id)
         if account is None: raise HTTPException(status_code=404, detail="Teacher not found")
@@ -694,7 +694,7 @@ def create_app() -> FastAPI:
         total_teachers = db.scalar(select(func.count(SubscriptionAccount.id))) or 0
         active_subscriptions = sum(
             1 for account in db.scalars(select(SubscriptionAccount)).all()
-            if current_plan(account) in {"plus", "pro"}
+            if current_plan(account) in {"plus", "pro", "pro_live"}
         )
         pending_payments = db.scalar(select(func.count(PaymentRequest.id)).where(PaymentRequest.status == "pending")) or 0
         approved_revenue = db.scalar(select(func.coalesce(func.sum(PaymentRequest.amount_egp), 0)).where(PaymentRequest.status == "approved")) or 0

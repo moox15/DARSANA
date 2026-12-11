@@ -84,6 +84,14 @@ def _teacher_id(authorization: str | None, db: Session) -> int:
         raise HTTPException(status_code=401, detail="جلسة المدرس غير صالحة")
     return account.id
 
+def _active_plan(account: SubscriptionAccount) -> str:
+    if account.active_plan == "free" or not account.expires_at:
+        return "free"
+    return account.active_plan if _as_utc(account.expires_at) > _now() else "free"
+
+
+_OPEN_ENDED_AT = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
 
 def _room_by_invite(invite_token: str, db: Session) -> LiveClassroomSession:
     room = db.scalar(select(LiveClassroomSession).where(
@@ -155,13 +163,16 @@ def _signals(room: LiveClassroomSession, receiver: str, after_id: int, db: Sessi
 @router.post("/sessions", status_code=201)
 def create_session(payload: CreateSessionInput, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     teacher_id = _teacher_id(authorization, db)
+    teacher = db.get(SubscriptionAccount, teacher_id)
+    plan = _active_plan(teacher) if teacher else "free"
     invite_token = secrets.token_urlsafe(32)
     room = LiveClassroomSession(
         teacher_id=teacher_id,
         invite_hash=_hash(invite_token),
         title=payload.title.strip() or "حصة مباشرة",
         status="waiting",
-        expires_at=_now() + timedelta(hours=4),
+        # Pro Live invitations stay open; other plans have a four-hour waiting window.
+        expires_at=_OPEN_ENDED_AT if plan == "pro_live" else _now() + timedelta(hours=4),
     )
     db.add(room)
     db.commit()
@@ -181,7 +192,11 @@ def teacher_session_action(session_id: int, action: str, authorization: str | No
     if action == "approve":
         if room.status != "waiting" or not room.student_name:
             raise HTTPException(status_code=409, detail="لا يوجد طالب ينتظر الموافقة")
+        teacher = db.get(SubscriptionAccount, room.teacher_id)
+        plan = _active_plan(teacher) if teacher else "free"
         room.status = "active"
+        # Start the five-minute limit only once the teacher approves the student.
+        room.expires_at = _OPEN_ENDED_AT if plan == "pro_live" else _now() + timedelta(minutes=5)
     elif action == "decline":
         if room.status != "waiting":
             raise HTTPException(status_code=409, detail="لا يوجد طلب انتظار")

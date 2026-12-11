@@ -404,3 +404,136 @@
 @media(max-width:760px){.board-focus-standalone{padding:6px!important}.board-focus-standalone .board-toolbar{gap:6px;padding:7px}.board-focus-standalone .tool-group button{width:42px;height:40px}.board-focus-standalone .board-size-control{min-width:105px}.board-focus-standalone .board-size-control input{width:55px}.board-focus-standalone .canvas-wrap{padding:4px}.board-focus-standalone .canvas-stage{height:calc(100vh - 145px)!important}}
 
 .board-focus-exit{position:fixed;top:10px;right:12px;z-index:10002;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #dce5df;border-radius:10px;background:#fff;color:#183f37;font-weight:800;box-shadow:0 2px 12px #1d342414}
+
+
+/* Responsive quality pass: shared layouts, forms, subscription cards and classroom tools. */
+html,body,#root{width:100%;min-height:100%;max-width:100%}
+body{overflow-x:hidden}
+.app,.main,.page-content,.board-page,.live-page{min-width:0;max-width:100%}
+img,video,canvas,svg{max-width:100%}
+button,input,select,textarea{max-width:100%;font:inherit}
+.page-content>*{min-width:0}
+.subscription-plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+.subscription-plan{min-width:0;height:100%;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:18px;border:1px solid #e4ebe5;border-radius:15px;background:#fff;cursor:pointer;transition:border-color .18s,box-shadow .18s}
+.subscription-plan.selected{border-color:#6b9c7b;box-shadow:0 0 0 2px #6b9c7b18}
+.subscription-plan>strong{font-size:27px;line-height:1.2}
+.subscription-plan>strong small{font-size:11px;font-weight:600;color:#849087}
+.subscription-plan>p{font-size:12px;line-height:1.75;color:#7d8b81;margin:0}
+.plan-features{list-style:none;display:grid;gap:9px;padding:0;margin:4px 0 10px}
+.plan-features li{position:relative;padding-inline-start:23px;color:#526258;font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.plan-features li:before{content:'✓';position:absolute;inset-inline-start:0;top:0;color:#32805a;font-weight:800}
+.subscription-plan .outline-btn{width:100%;justify-content:center;margin-top:auto;min-height:40px}
+.plan-current-label{display:flex;justify-content:center;align-items:center;min-height:40px;margin-top:auto;border-radius:9px;background:#f1f5f1;color:#52705c;font-size:11px;font-weight:800}
+.free-plan{background:#fbfcfb}
+.pro-live-plan{border-color:#c5d7c9}
+.subscription-current,.subscription-form,.cash-number,.subscription-fields,.subscription-fields label{min-width:0}
+.subscription-fields input{width:100%;min-width:0}
+.subscription-page .welcome-row{align-items:center}
+.subscription-page .subscription-current{gap:14px;flex-wrap:wrap}
+.subscription-page .subscription-current>div{min-width:0;flex:1}
+.subscription-page .subscription-current small{overflow-wrap:anywhere}
+.subscription-page .cash-number strong{overflow-wrap:anywhere}
+.subscription-page .subscription-note{display:flex;align-items:flex-start;gap:7px;line-height:1.8}
+.lesson-grid,.quick-grid,.settings-grid{min-width:0}
+.lesson-card,.quick-card,.quiz-card,.quiz-editor,.quiz-preview{min-width:0}
+.library-controls,.quiz-heading-actions,.quiz-editor-head,.quiz-question-title,.quiz-questions-head,.quiz-editor-footer{flex-wrap:wrap}
+table{max-width:100%}
+@media(max-width:1100px){
+  .subscription-plans{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page-content{padding-inline:24px}
+  .topbar{padding-inline:20px}
+}
+@media(max-width:760px){
+  .app{min-height:100dvh}
+  .topbar{gap:7px;padding-inline:10px}
+  .topbar-start,.top-actions{min-width:0;gap:5px}
+  .breadcrumb{min-width:0;max-width:36vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-actions .upgrade-btn:first-of-type{display:none}
+  .top-actions .upgrade-btn{padding:7px 9px;font-size:10px}
+  .top-actions .language-btn{padding:7px 8px;font-size:10px}
+  .page-content{padding:20px 13px 28px}
+  .welcome-row{gap:12px}
+  .welcome-row>div{min-width:0;width:100%}
+  .welcome-row>.primary-btn,.welcome-row>.outline-btn{align-self:flex-start}
+  .subscription-plans{grid-template-columns:minmax(0,1fr);gap:11px}
+  .subscription-plan{padding:16px}
+  .subscription-plan>strong{font-size:25px}
+  .subscription-current{align-items:stretch}
+  .subscription-current>.outline-btn{justify-content:center}
+  .subscription-form{padding:16px!important}
+  .subscription-fields{grid-template-columns:minmax(0,1fr)!important}
+  .subscription-fields label,.subscription-fields label.wide{grid-column:1/-1;min-width:0}
+  .subscription-form .primary-btn{width:100%;white-space:normal}
+  .cash-number{flex-wrap:wrap;gap:8px}
+  .cash-number strong{font-size:18px}
+  .library-toolbar,.library-controls{width:100%;min-width:0}
+  .library-controls>*{min-width:0;max-width:100%}
+  .quiz-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quiz-meta-grid{grid-template-columns:minmax(0,1fr)}
+  .quiz-card{align-items:flex-start;flex-wrap:wrap}
+  .quiz-card-actions{margin-inline-start:auto}
+  .quiz-editor,.quiz-preview{padding:14px}
+  .live-page{padding:14px 9px}
+  .live-panel,.live-main-panel,.live-chat-panel{padding:13px}
+  .live-layout{grid-template-columns:minmax(0,1fr)}
+  .live-room-heading,.live-header{flex-wrap:wrap}
+  .live-video-grid{grid-template-columns:minmax(0,1fr)}
+  .live-controls>*{min-width:0}
+  .board-page{padding:13px 8px}
+  .board-heading{flex-wrap:wrap}
+  .board-title{min-width:0;flex:1}
+  .board-title>div{min-width:0}
+  .board-title h1,.board-title span{overflow-wrap:anywhere}
+  .board-actions{max-width:100%;flex-wrap:wrap}
+  .board-toolbar{max-width:100%;overflow:visible}
+  .board-size-control{max-width:100%}
+  .canvas-wrap{max-width:100%;align-items:flex-start}
+  .canvas-stage{max-width:none}
+  .page-tabs{max-width:100%}
+  .page-controls{max-width:100%;flex-wrap:wrap}
+  .modal{max-height:calc(100dvh - 32px);overflow:auto;padding:20px}
+  .modal-backdrop{padding:12px}
+  .board-text-modal-backdrop{padding:10px}
+  .board-text-modal{max-height:calc(100dvh - 20px);overflow:auto}
+  .live-focus-mode,.board-focus-standalone{height:100dvh!important}
+}
+@media(max-width:420px){
+  .breadcrumb{max-width:30vw;font-size:8px}
+  .top-actions{gap:4px}
+  .top-actions .language-btn,.top-actions .upgrade-btn{padding:6px 7px}
+  .welcome-row h1{font-size:19px}
+  .page-content{padding-inline:11px}
+  .subscription-plan{padding:14px}
+  .subscription-plan>strong{font-size:23px}
+  .plan-features li{font-size:10px}
+  .quiz-stats{grid-template-columns:minmax(0,1fr)}
+  .quiz-editor-head,.quiz-question-title,.quiz-questions-head,.quiz-editor-footer{align-items:flex-start}
+  .live-approval>div:last-child{flex-wrap:wrap}
+  .live-approval button{min-width:calc(50% - 5px)}
+  .board-toolbar{gap:5px}
+  .board-size-control{min-width:0}
+}
+@media(min-width:761px) and (max-width:1100px){
+  .sidebar{width:215px}
+  .page-content{padding-inline:20px}
+  .subscription-plans{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+
+/* Student live-board focus: keep the teacher's full board readable on portrait phones. */
+.live-focus-mode .live-board-view{overflow:auto!important;overscroll-behavior:contain}
+.live-focus-mode .live-board-view>img{
+  flex:0 0 auto!important;
+  width:auto!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  align-self:center;
+}
+@media(max-width:760px){
+  .live-focus-mode .live-board-view>img{height:calc(100dvh - 92px)!important}
+}
