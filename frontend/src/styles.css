@@ -397,7 +397,7 @@
 .live-focus-board .canvas-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;margin:0;padding:8px;border-radius:10px;background:#fff;box-sizing:border-box}
 .live-focus-board .canvas-topline{display:none}
 .live-focus-board .canvas-stage{flex:1;width:100%!important;height:calc(100dvh - 125px)!important;min-height:300px!important;max-width:none!important;margin:0 auto;background-size:24px 24px}
-@media(max-width:760px){.live-focus-mode{padding:6px!important}.live-focus-board .board-toolbar{gap:6px;padding:7px}.live-focus-board .tool-group button{width:42px;height:40px}.live-focus-board .board-size-control{min-width:105px}.live-focus-board .board-size-control input{width:55px}.live-focus-board .canvas-wrap{padding:4px}.live-focus-board .canvas-stage{height:calc(100vh - 145px)!important}.live-focus-mode .live-board-canvas-wrap>img{max-height:none}}
+@media(max-width:760px){.live-focus-mode{padding:6px!important}.live-focus-board .board-toolbar{gap:6px;padding:7px}.live-focus-board .tool-group button{width:42px;height:40px}.live-focus-board .board-size-control{min-width:105px}.live-focus-board .board-size-control input{width:55px}.live-focus-board .canvas-wrap{padding:4px}.live-focus-board .canvas-stage{height:calc(100dvh - 125px)!important}.live-focus-mode .live-board-canvas-wrap>img{max-height:none}}
 
 /* Standalone whiteboard focus mode shares the classroom's clean, full-viewport board layout. */
 .board-focus-standalone{display:flex!important;flex-direction:column!important;position:fixed!important;inset:0!important;z-index:10000!important;width:100vw!important;height:100vh!important;min-height:0!important;overflow:auto!important;padding:10px!important;box-sizing:border-box!important;background:#eef2ee!important}
