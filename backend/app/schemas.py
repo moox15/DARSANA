@@ -72,7 +72,7 @@ class PaymentRequestCreate(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     full_name: str = Field(min_length=2, max_length=120)
     phone: str = Field(min_length=8, max_length=32)
-    plan: Literal["plus", "pro"]
+    plan: Literal["plus", "pro", "pro_live"]
     transaction_reference: str = Field(min_length=3, max_length=120)
 
 
@@ -85,7 +85,7 @@ class PaymentRequestCreated(BaseModel):
 
 
 class SubscriptionStatus(BaseModel):
-    plan: Literal["free", "plus", "pro"]
+    plan: Literal["free", "plus", "pro", "pro_live"]
     status: str
     expires_at: datetime | None = None
     pending_request_id: int | None = None
