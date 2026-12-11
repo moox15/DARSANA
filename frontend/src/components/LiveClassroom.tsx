@@ -286,7 +286,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
   }
 
-  return <main className="live-page" dir={english ? 'ltr' : 'rtl'}>
+  return <section className="live-page" dir={english ? 'ltr' : 'rtl'}>
     <header className="live-header"><div><div className="live-brand">DARSANA <span>LIVE</span></div><small>{t('فصل مباشر بين المدرس والطالب','A private teacher–student classroom')}</small></div>{mode === 'teacher' && onBack && <button className="live-quiet" onClick={onBack}><ArrowLeft size={16}/>{t('رجوع','Back')}</button>}</header>
     {mode === 'student' && !room && <section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><p>{error || t('جاري التحقق من رابط الحصة...','Checking classroom link...')}</p></section>}
     {mode === 'teacher' && !room && <section className="live-panel live-create"><div className="live-icon"><Wifi/></div><h1>{t('ابدأ حصة مباشرة','Start a live classroom')}</h1><p>{t('أنشئ رابطًا خاصًا للطالب. الطالب يدخل باسمه بعد موافقتك، من غير ما يحتاج حساب.', 'Create a private link. Your student can request access with a name, without creating an account.')}</p><button className="live-primary" disabled={busy} onClick={() => void createSession()}>{busy ? t('جاري الإنشاء...','Creating...') : t('إنشاء رابط الحصة','Create classroom link')}</button>{error && <p className="live-error">{error}</p>}</section>}
@@ -306,5 +306,5 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       <aside className="live-chat-panel"><h2>{t('محادثة الحصة','Class chat')}</h2><div className="live-messages">{messages.map(message => <div className={'live-message ' + (message.mine ? 'mine' : '')} key={message.id}><small>{message.sender}</small><p>{message.text}</p></div>)}</div><form onSubmit={sendChat}><input value={chatText} onChange={e => setChatText(e.target.value)} maxLength={2000} placeholder={t('اكتب رسالة...','Write a message...')} disabled={!connected}/><button disabled={!connected || !chatText.trim()}><Send size={16}/></button></form></aside>
     </div>}
     <p className="live-footnote">{t('مشاركة الشاشة تعتمد على دعم المتصفح ونظام التشغيل. جودة الاتصال قد تحتاج إعداد TURN لبعض الشبكات.','Screen sharing depends on browser and OS support. Some networks may require TURN for reliable connectivity.')}</p>
-  </main>;
+  </section>;
 }
