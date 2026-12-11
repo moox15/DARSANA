@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff, Wifi } from 'lucide-react';
 import { apiRequest } from '../sharedApi';
 
 type Room = { id: number; title: string; student_name: string; status: 'waiting' | 'active' | 'ended'; expires_at: string; invite_token?: string; invite_url?: string };
