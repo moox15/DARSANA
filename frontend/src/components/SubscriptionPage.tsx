@@ -14,7 +14,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [plan, setPlan] = useState<'plus' | 'pro'>('plus');
+  const [plan, setPlan] = useState<'plus' | 'pro' | 'pro_live'>('plus');
   const [reference, setReference] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -50,7 +50,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     finally { setTrialLoading(false); }
   };
 
-  const planLabel = (value: Plan) => value === 'pro' ? 'PRO' : value === 'plus' ? 'PLUS' : 'FREE';
+  const planLabel = (value: Plan) => value === 'pro_live' ? 'PRO LIVE' : value === 'pro' ? 'PRO' : value === 'plus' ? 'PLUS' : 'FREE';
   return <section className="page-content subscription-page">
     {info.welcome_trial_expires_at && new Date(info.welcome_trial_expires_at).getTime() > Date.now() && <div style={{background:'#eef6ff',border:'1px solid #c8def8',borderRadius:14,padding:16,marginBottom:16}}><b>{t('🎉 مبروك! حصلت على Pro مجانًا لمدة 7 أيام','🎉 You got 7 days of Pro for free!')}</b><p style={{margin:'6px 0 0'}}>{t('تنتهي الفترة المجانية في ','Your free Pro period ends on ')}{new Date(info.welcome_trial_expires_at).toLocaleDateString(english?'en-US':'ar-EG')}. {t('سيتم مراجعة الحساب من الإدارة.','Your account will be reviewed by the admin.')}</p></div>}
     {referral && <div style={{background:'#fff',border:'1px solid #e5e9f0',borderRadius:14,padding:16,marginBottom:16}}><h3 style={{marginTop:0}}>{t('ادعُ أصدقاءك واكسب Pro','Invite friends and earn Pro')}</h3><p>{t('شارك رابطك. كل 10 تسجيلات جديدة مؤهلة تمنحك 30 يوم Pro مجانًا.','Share your link. Every 10 eligible new signups earn you 30 days of Pro.')}</p><div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}><code dir="ltr" style={{padding:10,background:'#f5f7fa',borderRadius:8,overflowWrap:'anywhere'}}>{referral.referral_link}</code><button className="primary-btn" type="button" onClick={()=>void navigator.clipboard.writeText(referral.referral_link)}>{t('نسخ الرابط','Copy link')}</button></div><p>{t('إجمالي التسجيلات من رابطك: ','Total signups from your link: ')}<b>{referral.total_referrals}</b> · {t('بانتظار موافقتك/مراجعة الإدارة: ','Pending admin approval: ')}<b>{referral.pending_referrals}</b> · {t('المقبول: ','Approved: ')}<b>{referral.qualified_referrals}</b> / {referral.next_reward_at} · {t('المتبقي للمكافأة بعد الموافقات: ','Remaining after approvals: ')}{Math.max(0,referral.next_reward_at-referral.qualified_referrals)}</p>{referral.rewards.length>0 && <small>{t('مكافآت Pro المستلمة: ','Pro rewards earned: ')}{referral.rewards.length}</small>}</div>}
@@ -61,6 +61,7 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     <div className="subscription-plans">
       <article className={plan === 'plus' ? 'subscription-plan selected' : 'subscription-plan'} onClick={() => setPlan('plus')}><span className="plan-name">DARSANA PLUS {plan === 'plus' && <Check size={15}/>}</span><strong>50 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل أدوات التدريس والاختبارات والتقييم.','Teaching, quizzes, PDF tools, exports, and assessment.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('plus')}>{plan === 'plus' ? t('تم اختيار Plus ✓','Plus selected ✓') : t('اختيار Plus','Choose Plus')}</button></article>
       <article className={plan === 'pro' ? 'subscription-plan pro selected' : 'subscription-plan pro'} onClick={() => setPlan('pro')}><span className="plan-name"><Sparkles size={14}/> DARSANA PRO {plan === 'pro' && <Check size={15}/>}</span><strong>100 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('تسجيل الشرح بالصوت والمايك، بالإضافة إلى المميزات المتقدمة التي ستُضاف لاحقًا.','Lesson recording and microphone access, plus advanced features coming soon.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('pro')}>{plan === 'pro' ? t('تم اختيار Pro ✓','Pro selected ✓') : t('اختيار Pro','Choose Pro')}</button></article>
+      <article className={plan === 'pro_live' ? 'subscription-plan pro selected' : 'subscription-plan pro'} onClick={() => setPlan('pro_live')}><span className="plan-name"><Sparkles size={14}/> DARSANA PRO LIVE {plan === 'pro_live' && <Check size={15}/>}</span><strong>150 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل مميزات Pro بالإضافة إلى حصص مباشرة مفتوحة بدون حد زمني.','Everything in Pro, plus unlimited-duration live classroom sessions.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('pro_live')}>{plan === 'pro_live' ? t('تم اختيار Pro Live ✓','Pro Live selected ✓') : t('اختيار Pro Live','Choose Pro Live')}</button></article>
     </div>
     <form className="subscription-form" onSubmit={submit}>
       <h2><CreditCard size={18}/>{t('طلب تفعيل الاشتراك','Request subscription activation')}</h2>
