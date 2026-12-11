@@ -82,14 +82,14 @@ export default function AdminSubscriptionsPage() {
   };
 
   const assignPlan = async (teacher: AdminTeacher) => {
-    const plan = window.prompt('اكتب الباقة: plus أو pro أو free', teacher.plan === 'free' ? 'plus' : teacher.plan);
-    if (!plan || !['plus', 'pro', 'free'].includes(plan)) return;
+    const plan = window.prompt('اكتب الباقة: plus أو pro أو pro_live أو free', teacher.plan === 'free' ? 'plus' : teacher.plan);
+    if (!plan || !['plus', 'pro', 'pro_live', 'free'].includes(plan)) return;
     const daysText = plan === 'free' ? '0' : window.prompt('مدة الاشتراك بالأيام (مثلاً 30)', '30');
     const days = Number(daysText);
     if (plan !== 'free' && (!Number.isInteger(days) || days < 1 || days > 3650)) return;
     if (!window.confirm('تأكيد تعيين الباقة لهذا المدرس؟')) return;
     setLoading(true); setError('');
-    try { await assignTeacherPlan(teacher.id, adminToken, plan as 'free' | 'plus' | 'pro', plan === 'free' ? 30 : days); await loadDashboard(); }
+    try { await assignTeacherPlan(teacher.id, adminToken, plan as 'free' | 'plus' | 'pro' | 'pro_live', plan === 'free' ? 30 : days); await loadDashboard(); }
     catch (e) { setError(e instanceof Error ? e.message : 'تعذر تعيين الباقة'); setLoading(false); }
   };
 
