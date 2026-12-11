@@ -140,6 +140,11 @@ def test_standard_plans_get_five_minutes_after_approval(live_client):
         headers=teacher_headers(),
     )
     room = created.json()
+    joined = live_client.post(
+        f"/api/live-classroom/invite/{room['invite_token']}/join",
+        json={"student_name": "Student One"},
+    )
+    assert joined.status_code == 200
     before = datetime.now(timezone.utc)
     approved = live_client.post(
         f"/api/live-classroom/sessions/{room['id']}/action/approve",
@@ -164,6 +169,11 @@ def test_pro_live_session_has_no_practical_time_limit(live_client):
         headers=teacher_headers(),
     )
     room = created.json()
+    joined = live_client.post(
+        f"/api/live-classroom/invite/{room['invite_token']}/join",
+        json={"student_name": "Student One"},
+    )
+    assert joined.status_code == 200
     approved = live_client.post(
         f"/api/live-classroom/sessions/{room['id']}/action/approve",
         headers=teacher_headers(),
