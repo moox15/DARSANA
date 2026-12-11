@@ -197,6 +197,12 @@ def teacher_send_signal(session_id: int, payload: SignalInput, authorization: st
     return _add_signal(room, "teacher", payload, db)
 
 
+@router.get("/sessions/{session_id}/sync")
+def teacher_sync(session_id: int, after_id: int = 0, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    room = _teacher_room(session_id, authorization, db)
+    return {"room": _room_state(room), "items": _signals(room, "teacher", after_id, db)}
+
+
 @router.get("/sessions/{session_id}/signals")
 def teacher_get_signals(session_id: int, after_id: int = 0, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     room = _teacher_room(session_id, authorization, db)
@@ -228,6 +234,12 @@ def join_session(invite_token: str, payload: JoinSessionInput, db: Session = Dep
 def student_send_signal(invite_token: str, payload: SignalInput, db: Session = Depends(get_db)):
     room = _room_by_invite(invite_token, db)
     return _add_signal(room, "student", payload, db)
+
+
+@router.get("/invite/{invite_token}/sync")
+def student_sync(invite_token: str, after_id: int = 0, db: Session = Depends(get_db)):
+    room = _room_by_invite(invite_token, db)
+    return {"room": _room_state(room), "items": _signals(room, "student", after_id, db)}
 
 
 @router.get("/invite/{invite_token}/signals")
