@@ -1,4 +1,5 @@
 import hashlib
+from contextlib import asynccontextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +30,12 @@ def live_client():
             db.close()
 
     app = create_app()
+
+    @asynccontextmanager
+    async def test_lifespan(_app):
+        yield
+
+    app.router.lifespan_context = test_lifespan
     app.dependency_overrides[get_db] = override_get_db
     with TestingSession() as db:
         db.add(SubscriptionAccount(
