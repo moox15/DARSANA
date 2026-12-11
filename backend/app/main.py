@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
 from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost
 from .auth import router as auth_router
+from .live_classroom import router as live_classroom_router
 from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="DARSANA API", version="0.2.0", lifespan=lifespan)
     app.include_router(auth_router)
+    app.include_router(live_classroom_router)
     origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if item.strip()]
     app.add_middleware(
         CORSMiddleware,
