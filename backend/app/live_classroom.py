@@ -101,11 +101,9 @@ def _teacher_room(session_id: int, authorization: str | None, db: Session) -> Li
     room = db.get(LiveClassroomSession, session_id)
     if room is None or room.teacher_id != owner_id:
         raise HTTPException(status_code=404, detail="الحصة غير موجودة")
-    if room.status == "ended" or room.expires_at <= _now():
+    if room.status == "ended" or _as_utc(room.expires_at) <= _now():
         if room.status != "ended":
-            room.status = "ended"
-            room.ended_at = _now()
-            db.commit()
+            _end_room(room, db)
         raise HTTPException(status_code=410, detail="انتهت هذه الحصة")
     return room
 
