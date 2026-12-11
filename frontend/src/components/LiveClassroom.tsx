@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff, Wifi } from 'lucide-react';
 import { apiRequest } from '../sharedApi';
+import Whiteboard from './Whiteboard';
+import type { Plan } from '../subscriptionApi';
 
 type Room = { id: number; title: string; student_name: string; status: 'waiting' | 'active' | 'ended'; expires_at: string; invite_token?: string; invite_url?: string };
-type Signal = { id: number; sender: 'teacher' | 'student'; kind: 'offer' | 'answer' | 'ice' | 'chat'; payload: Record<string, unknown> };
+type Signal = { id: number; sender: 'teacher' | 'student'; kind: 'offer' | 'answer' | 'ice' | 'chat' | 'board'; payload: Record<string, unknown> };
 type ChatMessage = { id: string; sender: string; text: string; mine: boolean };
 
 function getScreenShareSupport(): { supported: boolean; reason: string } {
@@ -24,9 +26,9 @@ function describeScreenShareError(error: unknown, english: boolean): string {
   if (name === 'InvalidStateError') return english ? 'Return to the classroom tab and start screen sharing again.' : 'ارجع إلى تبويب الحصة وابدأ مشاركة الشاشة مرة أخرى.';
   return error instanceof Error ? error.message : (english ? 'Could not start screen sharing.' : 'تعذّر بدء مشاركة الشاشة.');
 }
-type Props = { mode: 'teacher' | 'student'; token?: string; inviteToken?: string; english?: boolean; onBack?: () => void };
+type Props = { mode: 'teacher' | 'student'; token?: string; inviteToken?: string; english?: boolean; onBack?: () => void; boardTitle?: string; plan?: Plan };
 
-export default function LiveClassroom({ mode, token = '', inviteToken = '', english = false, onBack }: Props) {
+export default function LiveClassroom({ mode, token = '', inviteToken = '', english = false, onBack, boardTitle = 'درس مباشر', plan = 'free' }: Props) {
   const t = (ar: string, en: string) => english ? en : ar;
   const [room, setRoom] = useState<Room | null>(null);
   const [studentName, setStudentName] = useState('');
@@ -41,6 +43,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const [chatText, setChatText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [remoteReady, setRemoteReady] = useState(false);
+  const [sharedBoardImage, setSharedBoardImage] = useState('');
   const peerRef = useRef<RTCPeerConnection | null>(null);
   const videoSenderRef = useRef<RTCRtpSender | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -161,6 +164,11 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const processSignal = async (signal: Signal) => {
+    if (signal.kind === 'board' && mode === 'student') {
+      const image = String(signal.payload.image || '');
+      if (image.startsWith('data:image/jpeg;base64,') && image.length <= 240_000) setSharedBoardImage(image);
+      return;
+    }
     if (signal.kind === 'chat') {
       const text = String(signal.payload.text || '');
       setMessages(current => [...current, { id: String(signal.id), sender: signal.sender === 'teacher' ? t('المدرس', 'Teacher') : (room?.student_name || t('الطالب', 'Student')), text, mine: false }]);
@@ -266,6 +274,12 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     setMuted(next);
   };
 
+  const publishBoardSnapshot = useCallback(async (image: string) => {
+    if (mode !== 'teacher' || !room || room.status !== 'active' || image.length > 240_000) return;
+    try { await sendSignal('board', { image }); }
+    catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحديث السبورة عند الطالب', 'Could not update the student board')); }
+  }, [mode, room?.id, room?.status, sendSignal]);
+
   const startShare = async () => {
     const support = getScreenShareSupport();
     setScreenShareSupport(support);
@@ -342,8 +356,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
         {mode === 'teacher' && room.invite_url && <div className="live-invite"><div><Link2 size={17}/><span>{room.invite_url}</span></div><button onClick={() => void copyInvite()}><Copy size={15}/>{t('نسخ الرابط','Copy link')}</button></div>}
         {mode === 'teacher' && room.student_name && room.status === 'waiting' && <div className="live-approval"><div><Users size={18}/><span><b>{room.student_name}</b><small>{t('يطلب الانضمام للحصة','Requests to join')}</small></span></div><div><button className="live-primary small" disabled={busy} onClick={() => void roomAction('approve')}><Check size={15}/>{t('موافقة','Approve')}</button><button className="live-danger small" disabled={busy} onClick={() => void roomAction('decline')}>{t('رفض','Decline')}</button></div></div>}
         {mode === 'student' && room.status === 'waiting' && joined && <div className="live-waiting"><ShieldCheck size={19}/>{t('طلبك عند المدرس. هنفتح الحصة أول ما يوافق.','Your request is with the teacher. The classroom will open after approval.')}</div>}
-        {room.status === 'active' && <><div className="live-video-grid"><div className="live-video-card"><video ref={remoteVideoRef} autoPlay playsInline/><span>{t('مشاركة الطرف الآخر','Other participant')}</span>{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div><div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div></div>
-          <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{!sharing ? <button className="live-control" disabled={!connected || screenShareSupport?.supported === false} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف المشاركة','Stop sharing')}</button>}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
+        {room.status === 'active' && <>{mode === 'teacher' && <div style={{marginTop:18}}><Whiteboard title={boardTitle} onBack={() => {}} english={english} plan={plan} onShareSnapshot={publishBoardSnapshot}/></div>}{mode === 'student' && !screenShareSupport?.supported && <div className="live-board-view" style={{marginTop:18,padding:12,border:'1px solid #dce5df',borderRadius:14,background:'#fff'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}><b>{t('سبورة المدرس','Teacher whiteboard')}</b><small>{t('عرض فقط','Read only')}</small></div>{sharedBoardImage ? <img src={sharedBoardImage} alt={t('السبورة المباشرة','Live whiteboard')} style={{display:'block',width:'100%',height:'auto',borderRadius:8}}/> : <p>{t('في انتظار تحديث السبورة من المدرس...','Waiting for the teacher to share the whiteboard...')}</p>}</div>}<div className="live-video-grid"><div className="live-video-card"><video ref={remoteVideoRef} autoPlay playsInline/><span>{t('مشاركة الطرف الآخر','Other participant')}</span>{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div><div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div></div>
+          <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{mode === 'teacher' && screenShareSupport?.supported && (!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف مشاركة الشاشة','Stop screen sharing')}</button>)}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
         </>}
         {room.status === 'active' && screenShareSupport && !screenShareSupport.supported && <p className="live-error">{t(screenShareSupport.reason, 'Full-screen sharing is not exposed by this browser or operating system. Try a supported desktop browser over HTTPS.')}</p>}
         {notice && <p className="live-notice">{notice}</p>}{error && <p className="live-error">{error}</p>}
