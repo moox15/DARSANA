@@ -45,6 +45,9 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const [remoteReady, setRemoteReady] = useState(false);
   const [remoteVideoReady, setRemoteVideoReady] = useState(false);
   const [sharedBoardImage, setSharedBoardImage] = useState('');
+  const studentBoardCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const boardDataChannelRef = useRef<RTCDataChannel | null>(null);
+  const realtimeStrokeRef = useRef<{ color: string; width: number; tool: string } | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const focusContainerRef = useRef<HTMLElement | null>(null);
   const peerRef = useRef<RTCPeerConnection | null>(null);
@@ -136,6 +139,62 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     await request(path, { method: 'POST', body: JSON.stringify({ kind, payload }) });
   }, [mode, teacherPath, invitePath, request]);
 
+  const applyRealtimeBoardEvent = (raw: string) => {
+    let event: { type?: string; x?: number; y?: number; color?: string; width?: number; tool?: string };
+    try { event = JSON.parse(raw); } catch { return; }
+    const canvas = studentBoardCanvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    if (event.type === 'start' && typeof event.x === 'number' && typeof event.y === 'number') {
+      const stroke = { color: event.color || '#183f37', width: Math.max(1, (event.width || 0.004) * rect.width), tool: event.tool || 'pen' };
+      realtimeStrokeRef.current = stroke;
+      context.beginPath();
+      context.moveTo(event.x * rect.width, event.y * rect.height);
+      context.strokeStyle = stroke.color;
+      context.lineWidth = stroke.width;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.globalCompositeOperation = stroke.tool === 'eraser' ? 'destination-out' : 'source-over';
+    } else if (event.type === 'move' && realtimeStrokeRef.current && typeof event.x === 'number' && typeof event.y === 'number') {
+      context.lineTo(event.x * rect.width, event.y * rect.height);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(event.x * rect.width, event.y * rect.height);
+    } else if (event.type === 'end') {
+      realtimeStrokeRef.current = null;
+      context.globalCompositeOperation = 'source-over';
+      context.beginPath();
+    }
+  };
+
+  const sendRealtimeBoardEvent = (event: { type: 'start' | 'move' | 'end'; x?: number; y?: number; color?: string; width?: number; tool?: 'pen' | 'highlighter' | 'eraser'; stageWidth?: number; stageHeight?: number }) => {
+    const channel = boardDataChannelRef.current;
+    if (mode !== 'teacher' || channel?.readyState !== 'open' || channel.bufferedAmount > 96_000) return;
+    try { channel.send(JSON.stringify(event)); } catch { /* channel may close between the ready-state check and send */ }
+  };
+
+  useEffect(() => {
+    if (mode !== 'student' || !studentBoardCanvasRef.current) return;
+    const canvas = studentBoardCanvasRef.current;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * ratio));
+      canvas.height = Math.max(1, Math.round(rect.height * ratio));
+      realtimeStrokeRef.current = null;
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    return () => observer.disconnect();
+  }, [mode, sharedBoardImage, focusMode, remoteVideoReady]);
+
   const flushIce = async (pc: RTCPeerConnection) => {
     const queued = pendingIceRef.current.splice(0);
     for (const candidate of queued) {
@@ -152,6 +211,17 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     peerRef.current = pc;
     const remote = new MediaStream();
     remoteStreamRef.current = remote;
+    pc.ondatachannel = event => {
+      if (event.channel.label !== 'darsana-board') return;
+      boardDataChannelRef.current = event.channel;
+      event.channel.onmessage = message => { if (mode === 'student' && typeof message.data === 'string') applyRealtimeBoardEvent(message.data); };
+      event.channel.onclose = () => { if (boardDataChannelRef.current === event.channel) boardDataChannelRef.current = null; };
+    };
+    if (mode === 'teacher') {
+      const channel = pc.createDataChannel('darsana-board');
+      boardDataChannelRef.current = channel;
+      channel.onclose = () => { if (boardDataChannelRef.current === channel) boardDataChannelRef.current = null; };
+    }
     pc.ontrack = event => {
       const incoming = event.streams[0]?.getTracks() || [event.track];
       incoming.forEach(track => { if (!remote.getTracks().some(item => item.id === track.id)) remote.addTrack(track); });
@@ -216,7 +286,13 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const processSignal = async (signal: Signal) => {
     if (signal.kind === 'board' && mode === 'student') {
       const image = String(signal.payload.image || '');
-      if (image.startsWith('data:image/jpeg;base64,') && image.length <= 240_000) setSharedBoardImage(image);
+      if (image.startsWith('data:image/jpeg;base64,') && image.length <= 240_000) {
+        setSharedBoardImage(image);
+        const canvas = studentBoardCanvasRef.current;
+        const context = canvas?.getContext('2d');
+        if (canvas && context) { context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, canvas.width, canvas.height); }
+        realtimeStrokeRef.current = null;
+      }
       return;
     }
     if (signal.kind === 'chat') {
@@ -310,6 +386,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const cleanup = () => {
+    boardDataChannelRef.current?.close(); boardDataChannelRef.current = null; realtimeStrokeRef.current = null;
     peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
     localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
     screenStreamRef.current?.getTracks().forEach(track => track.stop()); screenStreamRef.current = null;
@@ -406,7 +483,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
         {mode === 'teacher' && room.invite_url && <div className="live-invite"><div><Link2 size={17}/><span>{room.invite_url}</span></div><button onClick={() => void copyInvite()}><Copy size={15}/>{t('نسخ الرابط','Copy link')}</button></div>}
         {mode === 'teacher' && room.student_name && room.status === 'waiting' && <div className="live-approval"><div><Users size={18}/><span><b>{room.student_name}</b><small>{t('يطلب الانضمام للحصة','Requests to join')}</small></span></div><div><button className="live-primary small" disabled={busy} onClick={() => void roomAction('approve')}><Check size={15}/>{t('موافقة','Approve')}</button><button className="live-danger small" disabled={busy} onClick={() => void roomAction('decline')}>{t('رفض','Decline')}</button></div></div>}
         {mode === 'student' && room.status === 'waiting' && joined && <div className="live-waiting"><ShieldCheck size={19}/>{t('طلبك عند المدرس. هنفتح الحصة أول ما يوافق.','Your request is with the teacher. The classroom will open after approval.')}</div>}
-        {room.status === 'active' && <><div className="live-focus-board-area"><div className="live-focus-actions"><span>{t('وضع التركيز','Focus mode')}</span><button className="live-control" onClick={() => void toggleFocusMode()}>{focusMode ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} {focusMode ? t('الخروج من وضع التركيز','Exit focus') : t('ملء الشاشة','Full screen')}</button></div>{mode === 'teacher' && <div className="live-teacher-board"><Whiteboard title={boardTitle} onBack={() => {}} english={english} plan={plan} onShareSnapshot={sharing ? undefined : publishBoardSnapshot} focusMode={focusMode} onToggleFocusMode={() => void toggleFocusMode()}/></div>}{mode === 'student' && !remoteVideoReady && <div className="live-board-view"><div className="live-board-label"><b>{t('سبورة المدرس','Teacher whiteboard')}</b><small>{t('عرض فقط','Read only')}</small></div>{sharedBoardImage ? <img src={sharedBoardImage} alt={t('السبورة المباشرة','Live whiteboard')}/> : <p>{t('في انتظار تحديث السبورة من المدرس...','Waiting for the teacher to share the whiteboard...')}</p>}</div>}</div><div className="live-video-grid"><div ref={remoteVideoCardRef} className={'live-video-card' + (remoteVideoFullscreen ? ' live-video-fullscreen' : '')}><video ref={remoteVideoRef} autoPlay playsInline/><span>{mode === 'student' && remoteVideoReady ? t('مشاركة شاشة المدرس','Teacher screen share') : t('مشاركة الطرف الآخر','Other participant')}</span>{mode === 'student' && remoteVideoReady && <button type="button" className="live-video-fullscreen-btn" onClick={() => void toggleRemoteVideoFullscreen()} aria-label={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')} title={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')}>{remoteVideoFullscreen ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button>}{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div>{mode === 'teacher' && <div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div>}</div>
+        {room.status === 'active' && <><div className="live-focus-board-area"><div className="live-focus-actions"><span>{t('وضع التركيز','Focus mode')}</span><button className="live-control" onClick={() => void toggleFocusMode()}>{focusMode ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} {focusMode ? t('الخروج من وضع التركيز','Exit focus') : t('ملء الشاشة','Full screen')}</button></div>{mode === 'teacher' && <div className="live-teacher-board"><Whiteboard title={boardTitle} onBack={() => {}} english={english} plan={plan} onShareSnapshot={sharing ? undefined : publishBoardSnapshot} onRealtimeDraw={sendRealtimeBoardEvent} focusMode={focusMode} onToggleFocusMode={() => void toggleFocusMode()}/></div>}{mode === 'student' && !remoteVideoReady && <div className="live-board-view"><div className="live-board-label"><b>{t('سبورة المدرس','Teacher whiteboard')}</b><small>{t('عرض فقط','Read only')}</small></div><div className="live-board-canvas-wrap">{sharedBoardImage ? <img src={sharedBoardImage} alt={t('السبورة المباشرة','Live whiteboard')}/> : <p>{t('في انتظار تحديث السبورة من المدرس...','Waiting for the teacher to share the whiteboard...')}</p>}<canvas ref={studentBoardCanvasRef} className="live-board-realtime-canvas" aria-hidden="true"/></div></div>}</div><div className="live-video-grid"><div ref={remoteVideoCardRef} className={'live-video-card' + (remoteVideoFullscreen ? ' live-video-fullscreen' : '')}><video ref={remoteVideoRef} autoPlay playsInline/><span>{mode === 'student' && remoteVideoReady ? t('مشاركة شاشة المدرس','Teacher screen share') : t('مشاركة الطرف الآخر','Other participant')}</span>{mode === 'student' && remoteVideoReady && <button type="button" className="live-video-fullscreen-btn" onClick={() => void toggleRemoteVideoFullscreen()} aria-label={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')} title={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')}>{remoteVideoFullscreen ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button>}{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div>{mode === 'teacher' && <div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div>}</div>
           <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{mode === 'teacher' && screenShareSupport?.supported && (!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف مشاركة الشاشة','Stop screen sharing')}</button>)}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
         </>}
         {mode === 'teacher' && room.status === 'active' && screenShareSupport && !screenShareSupport.supported && <p className="live-error">{t(screenShareSupport.reason, 'Full-screen sharing is not exposed by this browser or operating system. Try a supported desktop browser over HTTPS.')}</p>}
