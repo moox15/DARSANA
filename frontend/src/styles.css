@@ -386,10 +386,10 @@
 .live-focus-mode .live-board-view{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px!important;border:0!important;border-radius:10px!important;box-shadow:0 2px 14px #1d342414}
 .live-focus-mode .live-board-label{flex:0 0 auto}
 .live-focus-mode .live-board-view>img{flex:1;min-height:0;width:100%;height:100%;max-height:none;object-fit:contain}
-.live-focus-board{width:100%;max-width:none!important;margin:0!important;padding:0!important}
+.live-focus-board{flex:1;min-height:0;height:100%;display:flex;flex-direction:column;width:100%;max-width:none!important;margin:0!important;padding:0!important}
 .live-focus-board .board-heading,.live-focus-board .recording-strip,.live-focus-board .success-message,.live-focus-board .board-popover-panels,.live-focus-board .page-tabs,.live-focus-board .page-controls,.live-focus-board .board-bottom-note{display:none!important}
 .live-focus-board .board-toolbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;justify-content:flex-start;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff;box-shadow:0 2px 12px #1d342414}
-.live-focus-board .canvas-wrap{width:100%;margin:0;padding:8px;border-radius:10px;background:#fff;box-sizing:border-box}
+.live-focus-board .canvas-wrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;margin:0;padding:8px;border-radius:10px;background:#fff;box-sizing:border-box}
 .live-focus-board .canvas-topline{display:none}
-.live-focus-board .canvas-stage{width:100%!important;height:calc(100vh - 165px)!important;min-height:300px!important;max-width:none!important;margin:0 auto;background-size:24px 24px}
+.live-focus-board .canvas-stage{flex:1;width:100%!important;height:calc(100vh - 165px)!important;min-height:300px!important;max-width:none!important;margin:0 auto;background-size:24px 24px}
 @media(max-width:760px){.live-focus-mode{padding:6px!important}.live-focus-board .board-toolbar{gap:6px;padding:7px}.live-focus-board .tool-group button{width:42px;height:40px}.live-focus-board .board-size-control{min-width:105px}.live-focus-board .board-size-control input{width:55px}.live-focus-board .canvas-wrap{padding:4px}.live-focus-board .canvas-stage{height:calc(100vh - 145px)!important}.live-focus-mode .live-board-view>img{max-height:none}}
