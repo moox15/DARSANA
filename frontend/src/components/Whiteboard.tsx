@@ -452,15 +452,16 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
       void renderPageCanvas(activePage).then(source => {
         if (cancelled) return;
         const preview = document.createElement('canvas');
-        preview.width = 800; preview.height = 500;
+        preview.width = 640; preview.height = 400;
         const ctx = preview.getContext('2d');
         if (!ctx) return;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, preview.width, preview.height);
         const scale = Math.min(preview.width / source.width, preview.height / source.height);
         const width = source.width * scale, height = source.height * scale;
         ctx.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
-        let image = preview.toDataURL('image/jpeg', 0.48);
-        if (image.length > 240_000) image = preview.toDataURL('image/jpeg', 0.28);
+        let image = preview.toDataURL('image/jpeg', 0.42);
+        if (image.length > 230_000) image = preview.toDataURL('image/jpeg', 0.25);
+        if (image.length > 230_000) image = preview.toDataURL('image/jpeg', 0.12);
         if (!cancelled) onShareSnapshot(image);
       }).catch(error => console.error('DARSANA live board snapshot failed:', error));
     }, 700);
