@@ -59,9 +59,56 @@ export default function SubscriptionPage({ english, token, onToken, onBack, onRe
     {(!info.trial_used && !info.trial_request_status) && <div className="subscription-current" style={{ marginTop: 14 }}><div><strong>{t("فترة تجريبية مجانية","Free trial")}</strong><small>{t("اطلب تجربة Plus لمدة 5 أيام مرة واحدة فقط لكل حساب. الطلب صالح لمدة 5 أيام، وبعدها يختفي ولا يمكن تقديم طلب جديد.","Request a one-time 5-day Plus trial. The request stays available for 5 days, then disappears and cannot be submitted again.")}</small></div><button className="outline-btn" type="button" disabled={trialLoading || info.plan !== "free"} onClick={() => void submitTrial()}>{trialLoading ? t("جاري الإرسال...","Submitting...") : t("طلب تجربة 5 أيام","Request 5-day trial")}</button></div>}
     {info.trial_request_status && info.trial_request_expires_at && new Date(info.trial_request_expires_at).getTime() > Date.now() && <div className="subscription-current" style={{ marginTop: 14 }}><div><strong>{t("طلب التجربة المجانية","Free trial request")}</strong><small>{info.trial_request_status === "pending" ? t("طلبك قيد مراجعة الإدارة.","Your request is waiting for admin review.") : info.trial_request_status === "approved" ? t("تمت الموافقة على طلب التجربة لمدة 5 أيام.","Your 5-day trial has been approved.") : t("تم رفض طلب التجربة. لا يمكن تقديم طلب آخر من نفس الحساب.","Your trial request was rejected. This account cannot submit another request.")}</small><small>{t("ينتهي عرض الطلب في: ","Request window ends: ")}{new Date(info.trial_request_expires_at).toLocaleDateString(english ? "en-US" : "ar-EG")}</small></div><span className="pending-payment">{t("تم استخدام فرصة التجربة","Trial request used")}</span></div>}
     <div className="subscription-plans">
-      <article className={plan === 'plus' ? 'subscription-plan selected' : 'subscription-plan'} onClick={() => setPlan('plus')}><span className="plan-name">DARSANA PLUS {plan === 'plus' && <Check size={15}/>}</span><strong>50 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل أدوات التدريس والاختبارات والتقييم.','Teaching, quizzes, PDF tools, exports, and assessment.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('plus')}>{plan === 'plus' ? t('تم اختيار Plus ✓','Plus selected ✓') : t('اختيار Plus','Choose Plus')}</button></article>
-      <article className={plan === 'pro' ? 'subscription-plan pro selected' : 'subscription-plan pro'} onClick={() => setPlan('pro')}><span className="plan-name"><Sparkles size={14}/> DARSANA PRO {plan === 'pro' && <Check size={15}/>}</span><strong>100 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('تسجيل الشرح بالصوت والمايك، بالإضافة إلى المميزات المتقدمة التي ستُضاف لاحقًا.','Lesson recording and microphone access, plus advanced features coming soon.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('pro')}>{plan === 'pro' ? t('تم اختيار Pro ✓','Pro selected ✓') : t('اختيار Pro','Choose Pro')}</button></article>
-      <article className={plan === 'pro_live' ? 'subscription-plan pro selected' : 'subscription-plan pro'} onClick={() => setPlan('pro_live')}><span className="plan-name"><Sparkles size={14}/> DARSANA PRO LIVE {plan === 'pro_live' && <Check size={15}/>}</span><strong>150 <small>{t('جنيه / شهر','EGP / month')}</small></strong><p>{t('كل مميزات Pro بالإضافة إلى حصص مباشرة مفتوحة بدون حد زمني.','Everything in Pro, plus unlimited-duration live classroom sessions.')}</p><button type="button" className="outline-btn" onClick={() => setPlan('pro_live')}>{plan === 'pro_live' ? t('تم اختيار Pro Live ✓','Pro Live selected ✓') : t('اختيار Pro Live','Choose Pro Live')}</button></article>
+      <article className="subscription-plan free-plan">
+        <span className="plan-name">DARSANA FREE</span>
+        <strong>0 <small>{t('جنيه / شهر','EGP / month')}</small></strong>
+        <p>{t('ابدأ باستخدام أدوات درسنا الأساسية مجانًا.','Get started with the essential DARSANA tools for free.')}</p>
+        <ul className="plan-features">
+          <li>{t('سبورة ذكية للكتابة والرسم بالقلم والممحاة','Smart whiteboard with pen and eraser')}</li>
+          <li>{t('إنشاء الدروس وحفظها تلقائيًا على جهازك','Create lessons with automatic local saving')}</li>
+          <li>{t('تصدير الصفحات كصور أو ملف PDF','Export pages as images or PDF')}</li>
+          <li>{t('فصل مباشر لمدة 5 دقائق لكل حصة','5 minutes per live classroom session')}</li>
+        </ul>
+        <span className="plan-current-label">{t('متاحة مجانًا','Free forever')}</span>
+      </article>
+      <article className={plan === 'plus' ? 'subscription-plan selected' : 'subscription-plan'} onClick={() => setPlan('plus')}>
+        <span className="plan-name">DARSANA PLUS {plan === 'plus' && <Check size={15}/>}</span>
+        <strong>50 <small>{t('جنيه / شهر','EGP / month')}</small></strong>
+        <p>{t('كل الأدوات الأساسية مع أدوات تجهيز الدروس والتقييم.','Everything in Free, plus lesson preparation and assessment tools.')}</p>
+        <ul className="plan-features">
+          <li>{t('كل مميزات الباقة المجانية','Everything in Free')}</li>
+          <li>{t('فتح ملفات PDF والشرح عليها','Open and annotate PDF files')}</li>
+          <li>{t('استيراد واستعادة النسخ الاحتياطية','Import and restore lesson backups')}</li>
+          <li>{t('إنشاء الاختبارات وتجربتها ومتابعة النتائج','Create quizzes, preview tests, and track results')}</li>
+          <li>{t('فصل مباشر لمدة 5 دقائق لكل حصة','5 minutes per live classroom session')}</li>
+        </ul>
+        <button type="button" className="outline-btn" onClick={() => setPlan('plus')}>{plan === 'plus' ? t('تم اختيار Plus ✓','Plus selected ✓') : t('اختيار Plus','Choose Plus')}</button>
+      </article>
+      <article className={plan === 'pro' ? 'subscription-plan pro selected' : 'subscription-plan pro'} onClick={() => setPlan('pro')}>
+        <span className="plan-name"><Sparkles size={14}/> DARSANA PRO {plan === 'pro' && <Check size={15}/>}</span>
+        <strong>100 <small>{t('جنيه / شهر','EGP / month')}</small></strong>
+        <p>{t('للمدرس اللي عايز يسجل شرحه ويضيف الصوت للحصة.','For teachers who want to record lessons and add voice.')}</p>
+        <ul className="plan-features">
+          <li>{t('كل مميزات باقة Plus','Everything in Plus')}</li>
+          <li>{t('تسجيل شرح السبورة بالصوت','Record whiteboard explanations with audio')}</li>
+          <li>{t('التحكم في المايك أثناء التسجيل','Microphone controls while recording')}</li>
+          <li>{t('إيقاف التسجيل مؤقتًا واستكماله','Pause and resume recordings')}</li>
+          <li>{t('فصل مباشر لمدة 5 دقائق لكل حصة','5 minutes per live classroom session')}</li>
+        </ul>
+        <button type="button" className="outline-btn" onClick={() => setPlan('pro')}>{plan === 'pro' ? t('تم اختيار Pro ✓','Pro selected ✓') : t('اختيار Pro','Choose Pro')}</button>
+      </article>
+      <article className={plan === 'pro_live' ? 'subscription-plan pro selected pro-live-plan' : 'subscription-plan pro pro-live-plan'} onClick={() => setPlan('pro_live')}>
+        <span className="plan-name"><Sparkles size={14}/> DARSANA PRO LIVE {plan === 'pro_live' && <Check size={15}/>}</span>
+        <strong>150 <small>{t('جنيه / شهر','EGP / month')}</small></strong>
+        <p>{t('التجربة الكاملة للتدريس المباشر بدون حد زمني.','The complete live teaching experience with no time limit.')}</p>
+        <ul className="plan-features">
+          <li>{t('كل مميزات باقة Pro','Everything in Pro')}</li>
+          <li>{t('حصص مباشرة بدون حد زمني','Unlimited-duration live classroom sessions')}</li>
+          <li>{t('مشاركة السبورة مع الطالب بشكل مباشر','Share your whiteboard live with students')}</li>
+          <li>{t('تواصل صوتي ومحادثة نصية داخل الفصل','Two-way audio and in-class text chat')}</li>
+        </ul>
+        <button type="button" className="outline-btn" onClick={() => setPlan('pro_live')}>{plan === 'pro_live' ? t('تم اختيار Pro Live ✓','Pro Live selected ✓') : t('اختيار Pro Live','Choose Pro Live')}</button>
+      </article>
     </div>
     <div className="subscription-current" style={{ marginTop: 14 }}><div><strong>{t('مدة الحصة المباشرة','Live classroom duration')}</strong><small>{t('في FREE وPLUS وPRO: 5 دقائق لكل حصة، ثم تُغلق تلقائيًا. في PRO LIVE: الحصة مفتوحة بدون حد زمني.','FREE, PLUS and PRO: 5 minutes per session, then it closes automatically. PRO LIVE: no session time limit.')}</small></div></div>
     <form className="subscription-form" onSubmit={submit}>
