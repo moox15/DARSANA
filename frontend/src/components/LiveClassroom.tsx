@@ -33,9 +33,11 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const invitePath = '/api/live-classroom/invite/' + encodeURIComponent(inviteToken);
   const teacherPath = '/api/live-classroom/sessions/' + room?.id;
-  const headers = token ? { Authorization: 'Bearer ' + token } : {};
-
-  const request = useCallback(async <T,>(path: string, init?: RequestInit) => apiRequest<T>(path, { ...init, headers: { ...headers, ...(init?.headers || {}) } }), [token]);
+  const request = useCallback(async <T,>(path: string, init?: RequestInit) => {
+    const requestHeaders = new Headers(init?.headers);
+    if (token) requestHeaders.set('Authorization', 'Bearer ' + token);
+    return apiRequest<T>(path, { ...init, headers: requestHeaders });
+  }, [token]);
 
   const createSession = async () => {
     setBusy(true); setError(''); setNotice(''); setMessages([]); cursorRef.current = 0; pendingIceRef.current = []; pendingOfferRef.current = null;
@@ -85,7 +87,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       }
     };
     pc.onicecandidate = event => {
-      if (event.candidate) void sendSignal('ice', event.candidate.toJSON()).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
+      if (event.candidate) void sendSignal('ice', event.candidate.toJSON() as unknown as Record<string, unknown>).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'connected') setNotice(t('الاتصال جاهز', 'Connection established'));
@@ -115,14 +117,14 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       if (mode === 'teacher') {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        await sendSignal('offer', offer.toJSON());
+        await sendSignal('offer', { type: offer.type, sdp: offer.sdp || '' });
       } else if (pendingOfferRef.current) {
         await pc.setRemoteDescription(pendingOfferRef.current);
         pendingOfferRef.current = null;
         await flushIce(pc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await sendSignal('answer', answer.toJSON());
+        await sendSignal('answer', { type: answer.type, sdp: answer.sdp || '' });
       }
       setNotice(t('الميكروفون جاهز. في انتظار الطرف الآخر...', 'Microphone ready. Waiting for the other participant...'));
     } catch (e) {
@@ -140,13 +142,13 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       return;
     }
     if (signal.kind === 'ice') {
-      const candidate = signal.payload as RTCIceCandidateInit;
+      const candidate = signal.payload as unknown as RTCIceCandidateInit;
       if (!peerRef.current?.remoteDescription) pendingIceRef.current.push(candidate);
       else { try { await peerRef.current.addIceCandidate(candidate); } catch { /* ignore stale candidate */ } }
       return;
     }
     if (signal.kind === 'offer' && mode === 'student' && !peerRef.current) {
-      pendingOfferRef.current = signal.payload as RTCSessionDescriptionInit;
+      pendingOfferRef.current = signal.payload as unknown as RTCSessionDescriptionInit;
       return;
     }
     const pc = peerRef.current;
@@ -283,11 +285,11 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   if (mode === 'student' && room?.status === 'waiting' && !joined) {
-    if (mode === 'student' && room?.status === 'active' && !joined) {
-    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><ShieldCheck/></div><h1>{t('الحصة بدأت بالفعل','This classroom has started')}</h1><p>{t('اكتب نفس الاسم الذي استخدمته عند طلب الانضمام للمتابعة.','Enter the same name you used when requesting access to continue.')}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري التحقق...','Checking...') : t('متابعة الحصة','Continue to classroom')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
+    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
   }
 
-  return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
+  if (mode === 'student' && room?.status === 'active' && !joined) {
+    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><ShieldCheck/></div><h1>{t('الحصة بدأت بالفعل','This classroom has started')}</h1><p>{t('اكتب نفس الاسم الذي استخدمته عند طلب الانضمام للمتابعة.','Enter the same name you used when requesting access to continue.')}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري التحقق...','Checking...') : t('متابعة الحصة','Continue to classroom')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
   }
 
   return <section className="live-page" dir={english ? 'ltr' : 'rtl'}>
