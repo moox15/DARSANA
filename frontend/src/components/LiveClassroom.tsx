@@ -62,6 +62,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const cursorRef = useRef(0);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const connectInFlightRef = useRef(false);
   const invitePath = '/api/live-classroom/invite/' + encodeURIComponent(inviteToken);
 
   useEffect(() => {
@@ -195,6 +196,16 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     return () => observer.disconnect();
   }, [mode, sharedBoardImage, focusMode, remoteVideoReady]);
 
+  const prepareMicrophone = async () => {
+    const existing = localStreamRef.current;
+    if (existing?.getAudioTracks().some(track => track.readyState === 'live')) return existing;
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error(t('المتصفح لا يدعم تشغيل الميكروفون.', 'This browser does not support microphone access.'));
+    const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    media.getAudioTracks().forEach(track => { track.enabled = false; });
+    localStreamRef.current = media;
+    return media;
+  };
+
   const flushIce = async (pc: RTCPeerConnection) => {
     const queued = pendingIceRef.current.splice(0);
     for (const candidate of queued) {
@@ -244,21 +255,23 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     };
     let media: MediaStream;
     try {
-      media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      media = localStreamRef.current || await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      localStreamRef.current = media;
+      media.getAudioTracks().forEach(track => { track.enabled = true; pc.addTrack(track, media); });
+      setMuted(false);
     } catch (error) {
       pc.close();
       peerRef.current = null;
       throw error;
     }
-    localStreamRef.current = media;
-    media.getAudioTracks().forEach(track => pc.addTrack(track, media));
     videoSenderRef.current = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
     setConnected(true);
     return pc;
   };
 
   const connect = async () => {
-    if (connected) return;
+    if (connected || connectInFlightRef.current || !room || room.status !== 'active') return;
+    connectInFlightRef.current = true;
     setBusy(true); setError('');
     try {
       const pc = await ensurePeer();
@@ -280,8 +293,13 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
       setError(e instanceof Error ? e.message : t('تعذر تشغيل الميكروفون', 'Could not start microphone'));
       setConnected(false);
-    } finally { setBusy(false); }
+    } finally { connectInFlightRef.current = false; setBusy(false); }
   };
+
+  useEffect(() => {
+    if (!room || room.status !== 'active' || connected || busy || connectInFlightRef.current) return;
+    void connect();
+  }, [room?.id, room?.status, connected, busy, mode]);
 
   const processSignal = async (signal: Signal) => {
     if (signal.kind === 'board' && mode === 'student') {
@@ -366,6 +384,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const join = async () => {
     setBusy(true); setError('');
     try {
+      try { await prepareMicrophone(); }
+      catch (micError) { setNotice(t('طلب الدخول هيكمل، لكن لازم تسمح بالميكروفون عشان الصوت يشتغل تلقائيًا.', 'Your join request will continue, but microphone permission is needed for automatic audio.')); }
       const result = await request<Room>(invitePath + '/join', { method: 'POST', body: JSON.stringify({ student_name: studentName.trim() }) });
       setRoom(result); setJoined(true);
       setNotice(t('طلبك اتبعت للمدرس. استنى الموافقة.', 'Your request was sent. Waiting for teacher approval.'));
@@ -377,9 +397,13 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     if (!room) return;
     setBusy(true); setError('');
     try {
+      if (action === 'approve') {
+        try { await prepareMicrophone(); }
+        catch { setNotice(t('تمت الموافقة، اسمح للمتصفح باستخدام الميكروفون عند ظهور الطلب.', 'Approved. Allow microphone access if your browser asks.')); }
+      }
       const updated = await request<Room>(teacherPath + '/action/' + action, { method: 'POST' });
       setRoom(updated);
-      if (action === 'approve') setNotice(t('وافقت على دخول الطالب. اضغط بدء الاتصال.', 'Student approved. Start the connection when ready.'));
+      if (action === 'approve') setNotice(t('تمت الموافقة. جاري تشغيل الاتصال والميكروفون تلقائيًا...', 'Approved. Connecting audio automatically...'));
       if (action === 'decline' || action === 'end') cleanup();
     } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تنفيذ الإجراء', 'Action failed')); }
     finally { setBusy(false); }
