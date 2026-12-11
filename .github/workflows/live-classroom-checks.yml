@@ -1,6 +1,8 @@
 name: Live Classroom Checks
 
 on:
+  push:
+    branches: [feat/live-classroom-1to1]
   pull_request:
     branches: [main]
     paths:
