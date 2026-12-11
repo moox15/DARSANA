@@ -123,7 +123,7 @@ def _room_state(room: LiveClassroomSession) -> dict:
 def _add_signal(room: LiveClassroomSession, sender: str, payload: SignalInput, db: Session) -> dict:
     if room.status != "active":
         raise HTTPException(status_code=409, detail="لا يمكن إرسال بيانات قبل موافقة المدرس")
-    if payload.kind not in {"offer", "answer", "ice", "chat"}:
+    if payload.kind not in {"offer", "answer", "ice", "chat", "board"}:
         raise HTTPException(status_code=422, detail="نوع الإشارة غير مدعوم")
     if payload.kind == "chat":
         message = str(payload.payload.get("text", "")).strip()
