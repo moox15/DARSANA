@@ -131,6 +131,11 @@ def _add_signal(room: LiveClassroomSession, sender: str, payload: SignalInput, d
             raise HTTPException(status_code=422, detail="الرسالة مطلوبة وبحد أقصى 2000 حرف")
     if len(json.dumps(payload.payload, ensure_ascii=False)) > 250_000:
         raise HTTPException(status_code=413, detail="حجم بيانات الاتصال أكبر من المسموح")
+    if payload.kind == "board":
+        db.execute(delete(LiveClassroomSignal).where(
+            LiveClassroomSignal.session_id == room.id,
+            LiveClassroomSignal.kind == "board",
+        ))
     row = LiveClassroomSignal(session_id=room.id, sender=sender, kind=payload.kind, payload=payload.payload)
     db.add(row)
     db.commit()
