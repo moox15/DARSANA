@@ -133,7 +133,7 @@ class AuthResponse(BaseModel):
     id: int
     full_name: str
     email: str
-    plan: Literal["free", "plus", "pro"]
+    plan: Literal["free", "plus", "pro", "pro_live"]
     expires_at: datetime | None = None
     welcome_trial_expires_at: datetime | None = None
     trial_request_status: str | None = None
