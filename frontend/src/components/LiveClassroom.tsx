@@ -1,0 +1,322 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, Check, Copy, Link2, Mic, MicOff, MonitorUp, PhoneOff, Send, ShieldCheck, Users, VideoOff, Wifi } from 'lucide-react';
+import { apiRequest } from '../sharedApi';
+
+type Room = { id: number; title: string; student_name: string; status: 'waiting' | 'active' | 'ended'; expires_at: string; invite_token?: string; invite_url?: string };
+type Signal = { id: number; sender: 'teacher' | 'student'; kind: 'offer' | 'answer' | 'ice' | 'chat'; payload: Record<string, unknown> };
+type ChatMessage = { id: string; sender: string; text: string; mine: boolean };
+type Props = { mode: 'teacher' | 'student'; token?: string; inviteToken?: string; english?: boolean; onBack?: () => void };
+
+export default function LiveClassroom({ mode, token = '', inviteToken = '', english = false, onBack }: Props) {
+  const t = (ar: string, en: string) => english ? en : ar;
+  const [room, setRoom] = useState<Room | null>(null);
+  const [studentName, setStudentName] = useState('');
+  const [joined, setJoined] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [muted, setMuted] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [chatText, setChatText] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [remoteReady, setRemoteReady] = useState(false);
+  const peerRef = useRef<RTCPeerConnection | null>(null);
+  const videoSenderRef = useRef<RTCRtpSender | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cursorRef = useRef(0);
+  const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
+  const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+  const invitePath = '/api/live-classroom/invite/' + encodeURIComponent(inviteToken);
+  const teacherPath = '/api/live-classroom/sessions/' + room?.id;
+  const request = useCallback(async <T,>(path: string, init?: RequestInit) => {
+    const requestHeaders = new Headers(init?.headers);
+    if (token) requestHeaders.set('Authorization', 'Bearer ' + token);
+    return apiRequest<T>(path, { ...init, headers: requestHeaders });
+  }, [token]);
+
+  const createSession = async () => {
+    setBusy(true); setError(''); setNotice(''); setMessages([]); cursorRef.current = 0; pendingIceRef.current = []; pendingOfferRef.current = null;
+    try {
+      const next = await request<Room>('/api/live-classroom/sessions', { method: 'POST', body: JSON.stringify({ title: t('حصة مباشرة', 'Live classroom') }) });
+      setRoom(next);
+      setNotice(t('رابط الدعوة جاهز. ابعته للطالب عشان يطلب الدخول.', 'Invite link is ready. Send it to your student.'));
+    } catch (e) { setError(e instanceof Error ? e.message : t('تعذر إنشاء الحصة', 'Could not create the classroom')); }
+    finally { setBusy(false); }
+  };
+
+  useEffect(() => {
+    if (mode !== 'student' || !inviteToken) return;
+    let cancelled = false;
+    request<Room>(invitePath).then(value => { if (!cancelled) setRoom(value); }).catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : t('رابط الحصة غير صالح', 'This classroom link is invalid')); });
+    return () => { cancelled = true; };
+  }, [mode, inviteToken, invitePath, request]);
+
+  const sendSignal = useCallback(async (kind: Signal['kind'], payload: Record<string, unknown>) => {
+    const path = mode === 'teacher' ? teacherPath + '/signals' : invitePath + '/signals';
+    if (!path || path.includes('undefined')) return;
+    await request(path, { method: 'POST', body: JSON.stringify({ kind, payload }) });
+  }, [mode, teacherPath, invitePath, request]);
+
+  const flushIce = async (pc: RTCPeerConnection) => {
+    const queued = pendingIceRef.current.splice(0);
+    for (const candidate of queued) {
+      try { await pc.addIceCandidate(candidate); } catch { /* stale ICE candidate */ }
+    }
+  };
+
+  const ensurePeer = async () => {
+    if (peerRef.current && localStreamRef.current) return peerRef.current;
+    if (peerRef.current) peerRef.current.close();
+    peerRef.current = null;
+    videoSenderRef.current = null;
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    peerRef.current = pc;
+    const remote = new MediaStream();
+    remoteStreamRef.current = remote;
+    pc.ontrack = event => {
+      const incoming = event.streams[0]?.getTracks() || [event.track];
+      incoming.forEach(track => { if (!remote.getTracks().some(item => item.id === track.id)) remote.addTrack(track); });
+      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remote;
+      event.track.onunmute = () => setRemoteReady(true);
+      event.track.onmute = () => setRemoteReady(
+        remote.getTracks().some(track => track.readyState === 'live' && !track.muted && track.id !== event.track.id)
+      );
+    };
+    pc.onicecandidate = event => {
+      if (event.candidate) void sendSignal('ice', event.candidate.toJSON() as unknown as Record<string, unknown>).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') setNotice(t('الاتصال جاهز', 'Connection established'));
+      if (pc.connectionState === 'failed') setError(t('تعذر الاتصال. قد تحتاج الشبكة إلى إعداد TURN.', 'Connection failed. This network may require TURN configuration.'));
+      if (pc.connectionState === 'disconnected') setNotice(t('الاتصال انقطع مؤقتًا، بنحاول نرجعه.', 'Connection interrupted; waiting to reconnect.'));
+    };
+    let media: MediaStream;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } catch (error) {
+      pc.close();
+      peerRef.current = null;
+      throw error;
+    }
+    localStreamRef.current = media;
+    media.getAudioTracks().forEach(track => pc.addTrack(track, media));
+    videoSenderRef.current = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    setConnected(true);
+    return pc;
+  };
+
+  const connect = async () => {
+    if (connected) return;
+    setBusy(true); setError('');
+    try {
+      const pc = await ensurePeer();
+      if (mode === 'teacher') {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await sendSignal('offer', { type: offer.type, sdp: offer.sdp || '' });
+      } else if (pendingOfferRef.current) {
+        await pc.setRemoteDescription(pendingOfferRef.current);
+        pendingOfferRef.current = null;
+        await flushIce(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await sendSignal('answer', { type: answer.type, sdp: answer.sdp || '' });
+      }
+      setNotice(t('الميكروفون جاهز. في انتظار الطرف الآخر...', 'Microphone ready. Waiting for the other participant...'));
+    } catch (e) {
+      peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
+      localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
+      setError(e instanceof Error ? e.message : t('تعذر تشغيل الميكروفون', 'Could not start microphone'));
+      setConnected(false);
+    } finally { setBusy(false); }
+  };
+
+  const processSignal = async (signal: Signal) => {
+    if (signal.kind === 'chat') {
+      const text = String(signal.payload.text || '');
+      setMessages(current => [...current, { id: String(signal.id), sender: signal.sender === 'teacher' ? t('المدرس', 'Teacher') : (room?.student_name || t('الطالب', 'Student')), text, mine: false }]);
+      return;
+    }
+    if (signal.kind === 'ice') {
+      const candidate = signal.payload as unknown as RTCIceCandidateInit;
+      if (!peerRef.current?.remoteDescription) pendingIceRef.current.push(candidate);
+      else { try { await peerRef.current.addIceCandidate(candidate); } catch { /* ignore stale candidate */ } }
+      return;
+    }
+    if (signal.kind === 'offer' && mode === 'student' && !peerRef.current) {
+      pendingOfferRef.current = signal.payload as unknown as RTCSessionDescriptionInit;
+      return;
+    }
+    const pc = peerRef.current;
+    if (!pc) return;
+    if (signal.kind === 'offer' && mode === 'student') {
+      await pc.setRemoteDescription(signal.payload as unknown as RTCSessionDescriptionInit);
+      await flushIce(pc);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await sendSignal('answer', { type: answer.type, sdp: answer.sdp || '' });
+    } else if (signal.kind === 'answer' && mode === 'teacher') {
+      await pc.setRemoteDescription(signal.payload as unknown as RTCSessionDescriptionInit);
+      await flushIce(pc);
+    }
+  };
+
+  useEffect(() => {
+    if (!room || room.status === 'ended') return;
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const path = mode === 'teacher' ? teacherPath + '/sync?after_id=' + cursorRef.current : invitePath + '/sync?after_id=' + cursorRef.current;
+        const result = await request<{ room: Room; items: Signal[] }>(path);
+        if (cancelled) return;
+        setRoom(current => current ? { ...current, ...result.room } : result.room);
+        for (const signal of result.items) {
+          if (cancelled) return;
+          cursorRef.current = Math.max(cursorRef.current, signal.id);
+          try { await processSignal(signal); } catch (e) { setError(e instanceof Error ? e.message : 'Signaling error'); }
+        }
+      } catch (e) {
+        if (!cancelled && e instanceof Error && /انتهت|expired|410/i.test(e.message)) setRoom(current => current ? { ...current, status: 'ended' } : current);
+        else if (!cancelled) setError(e instanceof Error ? e.message : t('تعذر تحديث الحصة', 'Could not refresh classroom'));
+      } finally {
+        if (!cancelled) timer = window.setTimeout(poll, 2000);
+      }
+    };
+    void poll();
+    return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
+  }, [room?.id, room?.status, mode, teacherPath, invitePath, request]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStreamRef.current) {
+      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      if (remoteReady) void remoteVideoRef.current.play().catch(() => {
+        setNotice(t('لو الصوت لم يعمل، اضغط بدء الاتصال مرة أخرى للسماح بتشغيل الصوت.', 'If audio does not play, tap Connect audio again to allow playback.'));
+      });
+    }
+  }, [remoteReady, connected]);
+
+  useEffect(() => {
+    if (localVideoRef.current && screenStreamRef.current) localVideoRef.current.srcObject = screenStreamRef.current;
+  }, [sharing]);
+
+  const join = async () => {
+    setBusy(true); setError('');
+    try {
+      const result = await request<Room>(invitePath + '/join', { method: 'POST', body: JSON.stringify({ student_name: studentName.trim() }) });
+      setRoom(result); setJoined(true);
+      setNotice(t('طلبك اتبعت للمدرس. استنى الموافقة.', 'Your request was sent. Waiting for teacher approval.'));
+    } catch (e) { setError(e instanceof Error ? e.message : t('تعذر طلب الدخول', 'Could not request access')); }
+    finally { setBusy(false); }
+  };
+
+  const roomAction = async (action: 'approve' | 'decline' | 'end') => {
+    if (!room) return;
+    setBusy(true); setError('');
+    try {
+      const updated = await request<Room>(teacherPath + '/action/' + action, { method: 'POST' });
+      setRoom(updated);
+      if (action === 'approve') setNotice(t('وافقت على دخول الطالب. اضغط بدء الاتصال.', 'Student approved. Start the connection when ready.'));
+      if (action === 'decline' || action === 'end') cleanup();
+    } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تنفيذ الإجراء', 'Action failed')); }
+    finally { setBusy(false); }
+  };
+
+  const cleanup = () => {
+    peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
+    localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
+    screenStreamRef.current?.getTracks().forEach(track => track.stop()); screenStreamRef.current = null;
+    remoteStreamRef.current = null;
+    pendingIceRef.current = []; pendingOfferRef.current = null;
+    setConnected(false); setSharing(false); setRemoteReady(false);
+  };
+
+  const toggleMic = () => {
+    const next = !muted;
+    localStreamRef.current?.getAudioTracks().forEach(track => { track.enabled = !next; });
+    setMuted(next);
+  };
+
+  const startShare = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setError(t('مشاركة الشاشة غير مدعومة في هذا المتصفح أو الجهاز.', 'Screen sharing is not supported by this browser or device.'));
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      screenStreamRef.current = stream;
+      const pc = peerRef.current;
+      const sender = videoSenderRef.current;
+      if (!pc || !sender) throw new Error(t('ابدأ الاتصال قبل مشاركة الشاشة', 'Connect before sharing your screen'));
+      for (const track of stream.getVideoTracks()) await sender.replaceTrack(track);
+      stream.getVideoTracks().forEach(track => { track.onended = () => stopShare(); });
+      setSharing(true);
+    } catch (e) {
+      screenStreamRef.current?.getTracks().forEach(track => track.stop());
+      screenStreamRef.current = null;
+      setSharing(false);
+      if (e instanceof Error && e.name !== 'NotAllowedError') setError(e.message);
+    }
+  };
+
+  const stopShare = () => {
+    screenStreamRef.current?.getTracks().forEach(track => { track.stop(); });
+    void videoSenderRef.current?.replaceTrack(null);
+    screenStreamRef.current = null;
+    setSharing(false);
+  };
+
+  const sendChat = async (event: FormEvent) => {
+    event.preventDefault();
+    const text = chatText.trim();
+    if (!text || !connected) return;
+    try {
+      await sendSignal('chat', { text });
+      setMessages(current => [...current, { id: 'local-' + Date.now(), sender: t('أنت', 'You'), text, mine: true }]);
+      setChatText('');
+    } catch (e) { setError(e instanceof Error ? e.message : t('تعذر إرسال الرسالة', 'Could not send message')); }
+  };
+
+  useEffect(() => () => cleanup(), []);
+
+  const copyInvite = async () => {
+    if (!room?.invite_url) return;
+    try { await navigator.clipboard.writeText(room.invite_url); setNotice(t('تم نسخ رابط الدعوة', 'Invite link copied')); }
+    catch { setNotice(room.invite_url); }
+  };
+
+  if (mode === 'student' && room?.status === 'waiting' && !joined) {
+    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
+  }
+
+  if (mode === 'student' && room?.status === 'active' && !joined) {
+    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><ShieldCheck/></div><h1>{t('الحصة بدأت بالفعل','This classroom has started')}</h1><p>{t('اكتب نفس الاسم الذي استخدمته عند طلب الانضمام للمتابعة.','Enter the same name you used when requesting access to continue.')}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري التحقق...','Checking...') : t('متابعة الحصة','Continue to classroom')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
+  }
+
+  return <section className="live-page" dir={english ? 'ltr' : 'rtl'}>
+    <header className="live-header"><div><div className="live-brand">DARSANA <span>LIVE</span></div><small>{t('فصل مباشر بين المدرس والطالب','A private teacher–student classroom')}</small></div>{mode === 'teacher' && onBack && <button className="live-quiet" onClick={onBack}><ArrowLeft size={16}/>{t('رجوع','Back')}</button>}</header>
+    {mode === 'student' && !room && <section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><p>{error || t('جاري التحقق من رابط الحصة...','Checking classroom link...')}</p></section>}
+    {mode === 'teacher' && !room && <section className="live-panel live-create"><div className="live-icon"><Wifi/></div><h1>{t('ابدأ حصة مباشرة','Start a live classroom')}</h1><p>{t('أنشئ رابطًا خاصًا للطالب. الطالب يدخل باسمه بعد موافقتك، من غير ما يحتاج حساب.', 'Create a private link. Your student can request access with a name, without creating an account.')}</p><button className="live-primary" disabled={busy} onClick={() => void createSession()}>{busy ? t('جاري الإنشاء...','Creating...') : t('إنشاء رابط الحصة','Create classroom link')}</button>{error && <p className="live-error">{error}</p>}</section>}
+    {room && <div className="live-layout">
+      <section className="live-main-panel">
+        <div className="live-room-heading"><div><span className="live-kicker">DARSANA / LIVE CLASSROOM</span><h1>{room.title}</h1><p>{room.status === 'waiting' ? t('في انتظار الطالب أو موافقتك على طلبه','Waiting for student or your approval') : room.status === 'active' ? t('الحصة نشطة','Classroom is active') : t('انتهت الحصة','Classroom ended')}</p></div><span className={'live-status ' + room.status}>{room.status === 'active' ? t('مباشر','LIVE') : room.status === 'ended' ? t('منتهية','ENDED') : t('بانتظار','WAITING')}</span></div>
+        {mode === 'teacher' && room.invite_url && <div className="live-invite"><div><Link2 size={17}/><span>{room.invite_url}</span></div><button onClick={() => void copyInvite()}><Copy size={15}/>{t('نسخ الرابط','Copy link')}</button></div>}
+        {mode === 'teacher' && room.student_name && room.status === 'waiting' && <div className="live-approval"><div><Users size={18}/><span><b>{room.student_name}</b><small>{t('يطلب الانضمام للحصة','Requests to join')}</small></span></div><div><button className="live-primary small" disabled={busy} onClick={() => void roomAction('approve')}><Check size={15}/>{t('موافقة','Approve')}</button><button className="live-danger small" disabled={busy} onClick={() => void roomAction('decline')}>{t('رفض','Decline')}</button></div></div>}
+        {mode === 'student' && room.status === 'waiting' && joined && <div className="live-waiting"><ShieldCheck size={19}/>{t('طلبك عند المدرس. هنفتح الحصة أول ما يوافق.','Your request is with the teacher. The classroom will open after approval.')}</div>}
+        {room.status === 'active' && <><div className="live-video-grid"><div className="live-video-card"><video ref={remoteVideoRef} autoPlay playsInline/><span>{t('مشاركة الطرف الآخر','Other participant')}</span>{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div><div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div></div>
+          <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف المشاركة','Stop sharing')}</button>}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
+        </>}
+        {notice && <p className="live-notice">{notice}</p>}{error && <p className="live-error">{error}</p>}
+        {room.status === 'ended' && <div className="live-ended"><PhoneOff/><b>{t('انتهت الحصة المباشرة','This classroom has ended')}</b>{mode === 'teacher' && <button className="live-primary" onClick={() => setRoom(null)}>{t('إنشاء حصة جديدة','Create another classroom')}</button>}</div>}
+        <p className="live-security"><ShieldCheck size={14}/>{t('رابط مؤقت وعشوائي. لا تشارك الرابط إلا مع الطالب المقصود.','Temporary, unpredictable invite link. Share it only with the intended student.')}</p>
+      </section>
+      <aside className="live-chat-panel"><h2>{t('محادثة الحصة','Class chat')}</h2><div className="live-messages">{messages.map(message => <div className={'live-message ' + (message.mine ? 'mine' : '')} key={message.id}><small>{message.sender}</small><p>{message.text}</p></div>)}</div><form onSubmit={sendChat}><input value={chatText} onChange={e => setChatText(e.target.value)} maxLength={2000} placeholder={t('اكتب رسالة...','Write a message...')} disabled={!connected}/><button disabled={!connected || !chatText.trim()}><Send size={16}/></button></form></aside>
+    </div>}
+    <p className="live-footnote">{t('مشاركة الشاشة تعتمد على دعم المتصفح ونظام التشغيل. جودة الاتصال قد تحتاج إعداد TURN لبعض الشبكات.','Screen sharing depends on browser and OS support. Some networks may require TURN for reliable connectivity.')}</p>
+  </section>;
+}
