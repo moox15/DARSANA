@@ -487,7 +487,7 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
         if (image.length > 230_000) image = preview.toDataURL('image/jpeg', 0.12);
         if (!cancelled) onShareSnapshot(image);
       }).catch(error => console.error('DARSANA live board snapshot failed:', error));
-    }, 700);
+    }, 350);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [onShareSnapshot, guestMode, storageReady, pages, activePageIndex]);
 
