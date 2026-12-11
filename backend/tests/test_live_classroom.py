@@ -152,6 +152,8 @@ def test_standard_plans_get_five_minutes_after_approval(live_client):
     )
     assert approved.status_code == 200
     expiry = datetime.fromisoformat(approved.json()["expires_at"].replace("Z", "+00:00"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
     remaining = (expiry - before).total_seconds()
     assert 295 <= remaining <= 301
 
