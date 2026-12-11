@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, select
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, delete, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, get_db
@@ -20,6 +20,17 @@ def _now() -> datetime:
 
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def _end_room(room: LiveClassroomSession, db: Session) -> None:
+    room.status = "ended"
+    room.ended_at = _now()
+    db.execute(delete(LiveClassroomSignal).where(LiveClassroomSignal.session_id == room.id))
+    db.commit()
 
 
 class LiveClassroomSession(Base):
@@ -78,11 +89,9 @@ def _room_by_invite(invite_token: str, db: Session) -> LiveClassroomSession:
     ))
     if room is None:
         raise HTTPException(status_code=404, detail="رابط الدعوة غير صالح أو انتهى")
-    if room.status == "ended" or room.expires_at <= _now():
+    if room.status == "ended" or _as_utc(room.expires_at) <= _now():
         if room.status != "ended":
-            room.status = "ended"
-            room.ended_at = _now()
-            db.commit()
+            _end_room(room, db)
         raise HTTPException(status_code=410, detail="انتهت هذه الحصة")
     return room
 
@@ -161,7 +170,7 @@ def get_teacher_session(session_id: int, authorization: str | None = Header(defa
     return _room_state(_teacher_room(session_id, authorization, db))
 
 
-@router.post("/sessions/{session_id}/{action}")
+@router.post("/sessions/{session_id}/action/{action}")
 def teacher_session_action(session_id: int, action: str, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
     room = _teacher_room(session_id, authorization, db)
     if action == "approve":
@@ -171,11 +180,11 @@ def teacher_session_action(session_id: int, action: str, authorization: str | No
     elif action == "decline":
         if room.status != "waiting":
             raise HTTPException(status_code=409, detail="لا يوجد طلب انتظار")
-        room.status = "ended"
-        room.ended_at = _now()
+        _end_room(room, db)
+        return _room_state(room)
     elif action == "end":
-        room.status = "ended"
-        room.ended_at = _now()
+        _end_room(room, db)
+        return _room_state(room)
     else:
         raise HTTPException(status_code=404, detail="الإجراء غير موجود")
     db.commit()
@@ -230,7 +239,5 @@ def student_get_signals(invite_token: str, after_id: int = 0, db: Session = Depe
 @router.post("/invite/{invite_token}/end")
 def student_end_session(invite_token: str, db: Session = Depends(get_db)):
     room = _room_by_invite(invite_token, db)
-    room.status = "ended"
-    room.ended_at = _now()
-    db.commit()
+    _end_room(room, db)
     return {"status": "ended"}
