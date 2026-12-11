@@ -169,17 +169,10 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     let timer: number | undefined;
     const poll = async () => {
       try {
-        if (mode === 'teacher') {
-          const latest = await request<Room>(teacherPath);
-          if (cancelled) return;
-          setRoom(current => current ? { ...current, ...latest } : current);
-        } else {
-          const latest = await request<Room>(invitePath);
-          if (cancelled) return;
-          setRoom(current => current ? { ...current, ...latest } : latest);
-        }
-        const path = mode === 'teacher' ? teacherPath + '/signals?after_id=' + cursorRef.current : invitePath + '/signals?after_id=' + cursorRef.current;
-        const result = await request<{ items: Signal[] }>(path);
+        const path = mode === 'teacher' ? teacherPath + '/sync?after_id=' + cursorRef.current : invitePath + '/sync?after_id=' + cursorRef.current;
+        const result = await request<{ room: Room; items: Signal[] }>(path);
+        if (cancelled) return;
+        setRoom(current => current ? { ...current, ...result.room } : result.room);
         for (const signal of result.items) {
           if (cancelled) return;
           cursorRef.current = Math.max(cursorRef.current, signal.id);
@@ -189,7 +182,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
         if (!cancelled && e instanceof Error && /انتهت|expired|410/i.test(e.message)) setRoom(current => current ? { ...current, status: 'ended' } : current);
         else if (!cancelled) setError(e instanceof Error ? e.message : t('تعذر تحديث الحصة', 'Could not refresh classroom'));
       } finally {
-        if (!cancelled) timer = window.setTimeout(poll, 1400);
+        if (!cancelled) timer = window.setTimeout(poll, 2000);
       }
     };
     void poll();
@@ -256,6 +249,9 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       stream.getVideoTracks().forEach(track => { track.onended = () => stopShare(); });
       setSharing(true);
     } catch (e) {
+      screenStreamRef.current?.getTracks().forEach(track => track.stop());
+      screenStreamRef.current = null;
+      setSharing(false);
       if (e instanceof Error && e.name !== 'NotAllowedError') setError(e.message);
     }
   };
@@ -287,7 +283,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   if (mode === 'student' && room?.status === 'waiting' && !joined) {
-    return <main className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></main>;
+    return <section className="live-page" dir={english ? 'ltr' : 'rtl'}><section className="live-panel live-join"><div className="live-brand">DARSANA <span>LIVE</span></div><div className="live-icon"><Users/></div><h1>{t('انضم للحصة المباشرة', 'Join live classroom')}</h1><p>{room.title}</p><label>{t('اسمك','Your name')}</label><input value={studentName} onChange={e => setStudentName(e.target.value)} maxLength={100} placeholder={t('اكتب اسمك هنا','Enter your name')}/><button className="live-primary" disabled={busy || !studentName.trim()} onClick={() => void join()}>{busy ? t('جاري الإرسال...','Sending...') : t('طلب الانضمام','Request to join')}</button>{error && <p className="live-error">{error}</p>}</section></section>;
   }
 
   return <main className="live-page" dir={english ? 'ltr' : 'rtl'}>
@@ -301,7 +297,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
         {mode === 'teacher' && room.student_name && room.status === 'waiting' && <div className="live-approval"><div><Users size={18}/><span><b>{room.student_name}</b><small>{t('يطلب الانضمام للحصة','Requests to join')}</small></span></div><div><button className="live-primary small" disabled={busy} onClick={() => void roomAction('approve')}><Check size={15}/>{t('موافقة','Approve')}</button><button className="live-danger small" disabled={busy} onClick={() => void roomAction('decline')}>{t('رفض','Decline')}</button></div></div>}
         {mode === 'student' && room.status === 'waiting' && joined && <div className="live-waiting"><ShieldCheck size={19}/>{t('طلبك عند المدرس. هنفتح الحصة أول ما يوافق.','Your request is with the teacher. The classroom will open after approval.')}</div>}
         {room.status === 'active' && <><div className="live-video-grid"><div className="live-video-card"><video ref={remoteVideoRef} autoPlay playsInline/><span>{t('مشاركة الطرف الآخر','Other participant')}</span>{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div><div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div></div>
-          <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف المشاركة','Stop sharing')}</button>}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); })}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
+          <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف المشاركة','Stop sharing')}</button>}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
         </>}
         {notice && <p className="live-notice">{notice}</p>}{error && <p className="live-error">{error}</p>}
         {room.status === 'ended' && <div className="live-ended"><PhoneOff/><b>{t('انتهت الحصة المباشرة','This classroom has ended')}</b>{mode === 'teacher' && <button className="live-primary" onClick={() => setRoom(null)}>{t('إنشاء حصة جديدة','Create another classroom')}</button>}</div>}
