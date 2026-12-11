@@ -53,6 +53,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const screenStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoCardRef = useRef<HTMLDivElement | null>(null);
+  const [remoteVideoFullscreen, setRemoteVideoFullscreen] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const cursorRef = useRef(0);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
@@ -67,6 +69,28 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     document.addEventListener('fullscreenchange', syncFullscreen);
     return () => document.removeEventListener('fullscreenchange', syncFullscreen);
   }, []);
+
+  useEffect(() => {
+    const syncRemoteFullscreen = () => setRemoteVideoFullscreen(document.fullscreenElement === remoteVideoCardRef.current);
+    document.addEventListener('fullscreenchange', syncRemoteFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncRemoteFullscreen);
+  }, []);
+
+  const toggleRemoteVideoFullscreen = async () => {
+    const target = remoteVideoCardRef.current;
+    if (!target) return;
+    try {
+      if (document.fullscreenElement === target) {
+        await document.exitFullscreen();
+      } else if (target.requestFullscreen) {
+        await target.requestFullscreen();
+      } else {
+        setNotice(t('ملء الشاشة غير مدعوم في هذا المتصفح.', 'Fullscreen is not supported in this browser.'));
+      }
+    } catch {
+      setNotice(t('تعذر تكبير مشاركة الشاشة. جرّب من متصفح يدعم ملء الشاشة.', 'Could not maximize the screen share. Try a browser with fullscreen support.'));
+    }
+  };
 
   const toggleFocusMode = async () => {
     if (focusMode) {
@@ -382,7 +406,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
         {mode === 'teacher' && room.invite_url && <div className="live-invite"><div><Link2 size={17}/><span>{room.invite_url}</span></div><button onClick={() => void copyInvite()}><Copy size={15}/>{t('نسخ الرابط','Copy link')}</button></div>}
         {mode === 'teacher' && room.student_name && room.status === 'waiting' && <div className="live-approval"><div><Users size={18}/><span><b>{room.student_name}</b><small>{t('يطلب الانضمام للحصة','Requests to join')}</small></span></div><div><button className="live-primary small" disabled={busy} onClick={() => void roomAction('approve')}><Check size={15}/>{t('موافقة','Approve')}</button><button className="live-danger small" disabled={busy} onClick={() => void roomAction('decline')}>{t('رفض','Decline')}</button></div></div>}
         {mode === 'student' && room.status === 'waiting' && joined && <div className="live-waiting"><ShieldCheck size={19}/>{t('طلبك عند المدرس. هنفتح الحصة أول ما يوافق.','Your request is with the teacher. The classroom will open after approval.')}</div>}
-        {room.status === 'active' && <><div className="live-focus-board-area"><div className="live-focus-actions"><span>{t('وضع التركيز','Focus mode')}</span><button className="live-control" onClick={() => void toggleFocusMode()}>{focusMode ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} {focusMode ? t('الخروج من وضع التركيز','Exit focus') : t('ملء الشاشة','Full screen')}</button></div>{mode === 'teacher' && <div className="live-teacher-board"><Whiteboard title={boardTitle} onBack={() => {}} english={english} plan={plan} onShareSnapshot={sharing ? undefined : publishBoardSnapshot} focusMode={focusMode} onToggleFocusMode={() => void toggleFocusMode()}/></div>}{mode === 'student' && !remoteVideoReady && <div className="live-board-view"><div className="live-board-label"><b>{t('سبورة المدرس','Teacher whiteboard')}</b><small>{t('عرض فقط','Read only')}</small></div>{sharedBoardImage ? <img src={sharedBoardImage} alt={t('السبورة المباشرة','Live whiteboard')}/> : <p>{t('في انتظار تحديث السبورة من المدرس...','Waiting for the teacher to share the whiteboard...')}</p>}</div>}</div><div className="live-video-grid"><div className="live-video-card"><video ref={remoteVideoRef} autoPlay playsInline/><span>{mode === 'student' && remoteVideoReady ? t('مشاركة شاشة المدرس','Teacher screen share') : t('مشاركة الطرف الآخر','Other participant')}</span>{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div>{mode === 'teacher' && <div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div>}</div>
+        {room.status === 'active' && <><div className="live-focus-board-area"><div className="live-focus-actions"><span>{t('وضع التركيز','Focus mode')}</span><button className="live-control" onClick={() => void toggleFocusMode()}>{focusMode ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} {focusMode ? t('الخروج من وضع التركيز','Exit focus') : t('ملء الشاشة','Full screen')}</button></div>{mode === 'teacher' && <div className="live-teacher-board"><Whiteboard title={boardTitle} onBack={() => {}} english={english} plan={plan} onShareSnapshot={sharing ? undefined : publishBoardSnapshot} focusMode={focusMode} onToggleFocusMode={() => void toggleFocusMode()}/></div>}{mode === 'student' && !remoteVideoReady && <div className="live-board-view"><div className="live-board-label"><b>{t('سبورة المدرس','Teacher whiteboard')}</b><small>{t('عرض فقط','Read only')}</small></div>{sharedBoardImage ? <img src={sharedBoardImage} alt={t('السبورة المباشرة','Live whiteboard')}/> : <p>{t('في انتظار تحديث السبورة من المدرس...','Waiting for the teacher to share the whiteboard...')}</p>}</div>}</div><div className="live-video-grid"><div ref={remoteVideoCardRef} className={'live-video-card' + (remoteVideoFullscreen ? ' live-video-fullscreen' : '')}><video ref={remoteVideoRef} autoPlay playsInline/><span>{mode === 'student' && remoteVideoReady ? t('مشاركة شاشة المدرس','Teacher screen share') : t('مشاركة الطرف الآخر','Other participant')}</span>{mode === 'student' && remoteVideoReady && <button type="button" className="live-video-fullscreen-btn" onClick={() => void toggleRemoteVideoFullscreen()} aria-label={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')} title={remoteVideoFullscreen ? t('الخروج من ملء الشاشة','Exit fullscreen') : t('تكبير مشاركة الشاشة','Maximize screen share')}>{remoteVideoFullscreen ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button>}{!remoteReady && <div className="live-video-placeholder"><VideoOff/><small>{t('في انتظار الصوت أو مشاركة الشاشة','Waiting for audio or screen sharing')}</small></div>}</div>{mode === 'teacher' && <div className="live-video-card local"><video ref={localVideoRef} autoPlay playsInline muted/><span>{t('مشاركة شاشتك','Your screen')}</span>{!sharing && <div className="live-video-placeholder"><MonitorUp/><small>{t('لم تبدأ مشاركة الشاشة','Screen sharing is off')}</small></div>}</div>}</div>
           <div className="live-controls">{!connected ? <button className="live-primary" disabled={busy} onClick={() => void connect()}><Mic size={16}/>{t('بدء الاتصال الصوتي','Connect audio')}</button> : <button className="live-control" onClick={toggleMic}>{muted ? <MicOff/> : <Mic/>}{muted ? t('فتح الميكروفون','Unmute') : t('كتم الميكروفون','Mute')}</button>}{mode === 'teacher' && screenShareSupport?.supported && (!sharing ? <button className="live-control" disabled={!connected} onClick={() => void startShare()}><MonitorUp/>{t('مشاركة الشاشة','Share screen')}</button> : <button className="live-control" onClick={stopShare}><MonitorUp/>{t('إيقاف مشاركة الشاشة','Stop screen sharing')}</button>)}<button className="live-danger" onClick={() => mode === 'teacher' ? void roomAction('end') : void request(invitePath + '/end', { method: 'POST' }).then(() => { setRoom(current => current ? { ...current, status: 'ended' } : current); cleanup(); }).catch(e => setError(e instanceof Error ? e.message : t('تعذر إنهاء الحصة','Could not end classroom')))}><PhoneOff/>{t('إنهاء الحصة','End classroom')}</button></div>
         </>}
         {mode === 'teacher' && room.status === 'active' && screenShareSupport && !screenShareSupport.supported && <p className="live-error">{t(screenShareSupport.reason, 'Full-screen sharing is not exposed by this browser or operating system. Try a supported desktop browser over HTTPS.')}</p>}
