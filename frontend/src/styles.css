@@ -624,3 +624,31 @@ table{max-width:100%}
   .board-toolbar .tool-group button { width: 34px; height: 36px; }
   .page-content { padding-inline: 8px; }
 }
+
+
+/* Native-app-like bottom navigation for mobile teacher workflows. */
+.mobile-bottom-nav{display:none}
+@media(max-width:760px){
+  .main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{
+    position:fixed;inset:auto 0 0;z-index:30;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:2px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.97);border-top:1px solid #e6ece7;
+    box-shadow:0 -5px 22px #1b493e0d;backdrop-filter:blur(14px);
+  }
+  .mobile-bottom-nav button{
+    min-width:0;min-height:48px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;border:0;border-radius:10px;
+    background:transparent;color:#78867d;padding:4px 2px;cursor:pointer;
+    font:600 9px 'Cairo';white-space:nowrap;
+  }
+  .mobile-bottom-nav button svg{flex:0 0 auto}
+  .mobile-bottom-nav button.active{background:#edf4ef;color:#1d5947;font-weight:800}
+  .mobile-bottom-nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .live-focus-mode~.mobile-bottom-nav,.board-focus-standalone~.mobile-bottom-nav{display:none!important}
+}
+@media(max-width:360px){
+  .mobile-bottom-nav{padding-inline:3px;gap:0}
+  .mobile-bottom-nav button{font-size:8px}
+}
