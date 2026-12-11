@@ -63,7 +63,9 @@ async function writeLocalLesson(title: string, pages: BoardPage[], activePageInd
   });
 }
 
-export default function Whiteboard({ title, onBack, english, plan, guestMode = false, onLogin, onShareSnapshot, focusMode = false, onToggleFocusMode }: { title: string; onBack: () => void; english: boolean; plan: Plan; guestMode?: boolean; onLogin?: () => void; onShareSnapshot?: (image: string) => void; focusMode?: boolean; onToggleFocusMode?: () => void }) {
+type BoardRealtimeEvent = { type: 'start' | 'move' | 'end'; x?: number; y?: number; color?: string; width?: number; tool?: 'pen' | 'highlighter' | 'eraser'; stageWidth?: number; stageHeight?: number };
+
+export default function Whiteboard({ title, onBack, english, plan, guestMode = false, onLogin, onShareSnapshot, onRealtimeDraw, focusMode = false, onToggleFocusMode }: { title: string; onBack: () => void; english: boolean; plan: Plan; guestMode?: boolean; onLogin?: () => void; onShareSnapshot?: (image: string) => void; onRealtimeDraw?: (event: BoardRealtimeEvent) => void; focusMode?: boolean; onToggleFocusMode?: () => void }) {
   const [tool, setTool] = useState('pen');
   const [standaloneFocusMode, setStandaloneFocusMode] = useState(false);
   const boardRootRef = useRef<HTMLElement | null>(null);
@@ -225,10 +227,12 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     }
     snapshot();
     setDrawing(true);
-    updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: tool === 'highlighter' ? `${color}66` : color, width: brushSize }]);
+    const strokeColor = tool === 'highlighter' ? `${color}66` : color;
+    updateItems(old => [...old, { id: Date.now(), tool, points: [pos.x, pos.y], color: strokeColor, width: brushSize }]);
+    onRealtimeDraw?.({ type: 'start', x: pos.x / stageWidth, y: pos.y / stageHeight, color: strokeColor, width: brushSize / stageWidth, tool: tool as 'pen' | 'highlighter' | 'eraser', stageWidth, stageHeight });
   };
-  const moveDraw = (e: any) => { if (!drawing) return; const pos = e.target.getStage().getPointerPosition(); if (!pos) return; updateItems(old => { const copy = [...old]; const last = copy[copy.length - 1]; if (!last) return old; copy[copy.length - 1] = { ...last, points: [...(last.points || []), pos.x, pos.y] }; return copy; }); };
-  const stopDraw = () => setDrawing(false);
+  const moveDraw = (e: any) => { if (!drawing) return; const pos = e.target.getStage().getPointerPosition(); if (!pos) return; updateItems(old => { const copy = [...old]; const last = copy[copy.length - 1]; if (!last) return old; copy[copy.length - 1] = { ...last, points: [...(last.points || []), pos.x, pos.y] }; return copy; }); onRealtimeDraw?.({ type: 'move', x: pos.x / stageWidth, y: pos.y / stageHeight }); };
+  const stopDraw = () => { if (drawing) onRealtimeDraw?.({ type: 'end' }); setDrawing(false); };
   const addBoardShape = (shape: 'rect' | 'circle' | 'star' | 'arrow' | 'triangle' | 'diamond' | 'oval') => {
     if (!requireAccount()) return;
     snapshot();
@@ -530,8 +534,8 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     window.addEventListener('resize', updateViewport);
     return () => window.removeEventListener('resize', updateViewport);
   }, []);
-  const stageWidth = activeFocusMode ? Math.max(320, Math.min(1800, viewport.width - 40)) : Math.max(320, Math.min(1100, viewport.width - 360));
-  const stageHeight = activeFocusMode ? Math.max(300, viewport.height - 165) : Math.max(360, Math.min(680, viewport.height - 250));
+  const stageWidth = activeFocusMode ? Math.max(320, Math.min(1800, viewport.width - 24)) : Math.max(320, Math.min(1100, viewport.width - 360));
+  const stageHeight = activeFocusMode ? Math.max(300, viewport.height - 125) : Math.max(360, Math.min(680, viewport.height - 250));
   const colors = ['#183f37','#263b80','#d97706','#be3455','#20252b'];
 
   return <section ref={boardRootRef} className={'board-page' + (activeFocusMode ? ' live-focus-board' : '') + (!onToggleFocusMode && activeFocusMode ? ' board-focus-standalone' : '')}>
