@@ -537,3 +537,118 @@ table{max-width:100%}
 @media(max-width:760px){
   .live-focus-mode .live-board-view>img{height:calc(100dvh - 92px)!important}
 }
+
+
+/* Mobile responsive overhaul: prioritize usable touch layouts on narrow screens. */
+@media (max-width: 760px) {
+  html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
+  .app { width: 100%; min-width: 0; overflow: clip; }
+  .main { width: 0; min-width: 0; flex: 1 1 auto; }
+  .sidebar { width: min(86vw, 310px); max-width: 310px; }
+  .topbar { min-width: 0; width: 100%; gap: 6px; }
+  .topbar-start, .top-actions { min-width: 0; }
+  .top-actions { flex: 0 1 auto; }
+  .top-actions > * { min-width: 0; }
+  .breadcrumb { flex: 1 1 auto; }
+  .page-content, .board-page, .live-page { width: 100%; min-width: 0; }
+  .welcome-row, .section-heading, .board-heading, .live-room-heading { min-width: 0; }
+  .welcome-row > div, .section-heading > div { min-width: 0; }
+  .hero-card { min-width: 0; }
+  .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-card { min-width: 0; }
+  .lesson-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lesson-card, .lesson-card-top, .lesson-card-tools { min-width: 0; }
+  .library-toolbar, .library-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .library-search { flex: 1 1 100%; min-width: 0; }
+  .library-controls > *, .library-sort { flex: 1 1 130px; min-width: 0; }
+  .subscription-plans { grid-template-columns: minmax(0, 1fr); }
+  .subscription-plan, .subscription-form, .subscription-current { min-width: 0; width: 100%; }
+  .subscription-fields { display: grid; grid-template-columns: minmax(0, 1fr) !important; }
+  .subscription-fields label, .subscription-fields label.wide { grid-column: 1 / -1; min-width: 0; }
+  .quiz-page, .quiz-editor, .quiz-preview, .quiz-results-panel { min-width: 0; width: 100%; }
+  .quiz-meta-grid, .quiz-options-grid { grid-template-columns: minmax(0, 1fr); }
+  .quiz-card { min-width: 0; }
+  .quiz-card-copy { min-width: 0; overflow-wrap: anywhere; }
+  .quiz-card-actions { display: flex; flex-wrap: wrap; }
+  .board-actions { flex: 1 1 100%; }
+  .board-toolbar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    justify-content: flex-start;
+  }
+  .board-toolbar > *, .board-toolbar .tool-group, .board-toolbar .color-picker,
+  .board-toolbar .upload-pdf-btn, .board-toolbar .board-size-control {
+    flex: 0 0 auto;
+  }
+  .board-toolbar .toolbar-spacer { display: none; }
+  .canvas-wrap { align-items: flex-start; overflow: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .canvas-stage { flex: 0 0 auto; max-width: none !important; }
+  .page-tabs { overflow-x: auto; }
+  .page-controls { flex-wrap: wrap; }
+  .live-layout { grid-template-columns: minmax(0, 1fr); }
+  .live-main-panel, .live-chat-panel, .live-panel { min-width: 0; width: 100%; }
+  .live-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live-controls > * { min-width: 0; }
+  .live-chat-panel form { min-width: 0; }
+  .live-chat-panel form input { min-width: 0; width: 100%; }
+  .modal-backdrop { align-items: flex-start; overflow-y: auto; }
+  .modal, .board-text-modal { width: 100%; max-width: 520px; }
+  table { display: block; width: 100%; max-width: 100%; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 520px) {
+  .lesson-grid { grid-template-columns: minmax(0, 1fr); }
+  .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .quick-card { min-height: 108px; padding: 11px; }
+  .quick-card b { font-size: 10px; }
+  .quick-card > span:not(.coming-tag) { font-size: 8px; }
+  .topbar { height: 56px; padding-inline: 8px; }
+  .top-actions .language-btn, .top-actions .upgrade-btn { font-size: 9px; }
+  .page-content { padding-inline: 10px; }
+  .board-page { padding-inline: 6px; }
+  .board-title { flex: 1 1 100%; }
+  .board-actions { width: 100%; }
+  .board-actions > * { flex: 1 1 auto; }
+  .live-controls { grid-template-columns: minmax(0, 1fr); }
+  .live-video-card, .live-video-card video { min-height: 170px; }
+}
+@media (max-width: 360px) {
+  .top-actions .upgrade-btn { display: none; }
+  .breadcrumb { max-width: 27vw; }
+  .quick-grid { grid-template-columns: minmax(0, 1fr); }
+  .quick-card { min-height: 90px; }
+  .board-toolbar { gap: 4px; padding: 6px; }
+  .board-toolbar .tool-group button { width: 34px; height: 36px; }
+  .page-content { padding-inline: 8px; }
+}
+
+
+/* Native-app-like bottom navigation for mobile teacher workflows. */
+.mobile-bottom-nav{display:none}
+@media(max-width:760px){
+  .main{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{
+    position:fixed;inset:auto 0 0;z-index:30;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:2px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.97);border-top:1px solid #e6ece7;
+    box-shadow:0 -5px 22px #1b493e0d;backdrop-filter:blur(14px);
+  }
+  .mobile-bottom-nav button{
+    min-width:0;min-height:48px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;border:0;border-radius:10px;
+    background:transparent;color:#78867d;padding:4px 2px;cursor:pointer;
+    font:600 9px 'Cairo';white-space:nowrap;
+  }
+  .mobile-bottom-nav button svg{flex:0 0 auto}
+  .mobile-bottom-nav button.active{background:#edf4ef;color:#1d5947;font-weight:800}
+  .mobile-bottom-nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .live-focus-mode~.mobile-bottom-nav,.board-focus-standalone~.mobile-bottom-nav{display:none!important}
+}
+@media(max-width:360px){
+  .mobile-bottom-nav{padding-inline:3px;gap:0}
+  .mobile-bottom-nav button{font-size:8px}
+}
