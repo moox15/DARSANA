@@ -478,14 +478,18 @@ export default function Whiteboard({ title, onBack, english, plan, guestMode = f
     const timer = window.setTimeout(() => {
       void renderPageCanvas(activePage).then(source => {
         if (cancelled) return;
+        // Preserve the actual page aspect ratio. A fixed 640x400 preview
+        // letterboxed portrait PDF pages, making the student's board look tiny.
+        const maxWidth = 640;
+        const maxHeight = 900;
+        const scale = Math.min(maxWidth / source.width, maxHeight / source.height);
         const preview = document.createElement('canvas');
-        preview.width = 640; preview.height = 400;
+        preview.width = Math.max(1, Math.round(source.width * scale));
+        preview.height = Math.max(1, Math.round(source.height * scale));
         const ctx = preview.getContext('2d');
         if (!ctx) return;
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, preview.width, preview.height);
-        const scale = Math.min(preview.width / source.width, preview.height / source.height);
-        const width = source.width * scale, height = source.height * scale;
-        ctx.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
+        ctx.drawImage(source, 0, 0, preview.width, preview.height);
         let image = preview.toDataURL('image/jpeg', 0.42);
         if (image.length > 230_000) image = preview.toDataURL('image/jpeg', 0.25);
         if (image.length > 230_000) image = preview.toDataURL('image/jpeg', 0.12);
