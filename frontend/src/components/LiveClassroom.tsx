@@ -8,6 +8,18 @@ type Room = { id: number; title: string; student_name: string; status: 'waiting'
 type Signal = { id: number; sender: 'teacher' | 'student'; kind: 'offer' | 'answer' | 'ice' | 'chat' | 'board'; payload: Record<string, unknown> };
 type ChatMessage = { id: string; sender: string; text: string; mine: boolean };
 
+function getMicrophoneConstraints(): MediaStreamConstraints {
+  return {
+    audio: {
+      echoCancellation: { ideal: true },
+      noiseSuppression: { ideal: true },
+      autoGainControl: { ideal: true },
+      channelCount: { ideal: 1 },
+    },
+    video: false,
+  };
+}
+
 function getScreenShareSupport(): { supported: boolean; reason: string } {
   if (typeof window === 'undefined' || !window.isSecureContext) {
     return { supported: false, reason: 'مشاركة الشاشة تحتاج فتح DARSANA من رابط HTTPS آمن.' };
@@ -64,6 +76,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const connectInFlightRef = useRef(false);
   const autoConnectRoomRef = useRef<number | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const invitePath = '/api/live-classroom/invite/' + encodeURIComponent(inviteToken);
 
   useEffect(() => {
@@ -201,8 +214,8 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     const existing = localStreamRef.current;
     if (existing?.getAudioTracks().some(track => track.readyState === 'live')) return existing;
     if (!navigator.mediaDevices?.getUserMedia) throw new Error(t('المتصفح لا يدعم تشغيل الميكروفون.', 'This browser does not support microphone access.'));
-    const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    media.getAudioTracks().forEach(track => { track.enabled = false; });
+    const media = await navigator.mediaDevices.getUserMedia(getMicrophoneConstraints());
+    media.getAudioTracks().forEach(track => { track.enabled = false; track.contentHint = 'speech'; });
     localStreamRef.current = media;
     return media;
   };
@@ -219,7 +232,14 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     if (peerRef.current) peerRef.current.close();
     peerRef.current = null;
     videoSenderRef.current = null;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    const pc = new RTCPeerConnection({
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+      ],
+      iceCandidatePoolSize: 4,
+    });
     peerRef.current = pc;
     const remote = new MediaStream();
     remoteStreamRef.current = remote;
@@ -250,15 +270,34 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
       if (event.candidate) void sendSignal('ice', event.candidate.toJSON() as unknown as Record<string, unknown>).catch(e => setError(e instanceof Error ? e.message : 'ICE error'));
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected') setNotice(t('الاتصال جاهز', 'Connection established'));
-      if (pc.connectionState === 'failed') setError(t('تعذر الاتصال. قد تحتاج الشبكة إلى إعداد TURN.', 'Connection failed. This network may require TURN configuration.'));
-      if (pc.connectionState === 'disconnected') setNotice(t('الاتصال انقطع مؤقتًا، بنحاول نرجعه.', 'Connection interrupted; waiting to reconnect.'));
+      if (pc.connectionState === 'connected') {
+        if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+        setError('');
+        setNotice(t('الاتصال جاهز', 'Connection established'));
+        return;
+      }
+      if (pc.connectionState !== 'failed' && pc.connectionState !== 'disconnected') return;
+      setNotice(t('الاتصال انقطع مؤقتًا، بنحاول نرجعه.', 'Connection interrupted; attempting to reconnect.'));
+      // The teacher is the single offerer during recovery to avoid offer collisions.
+      if (mode !== 'teacher' || reconnectTimerRef.current !== null) return;
+      reconnectTimerRef.current = window.setTimeout(async () => {
+        reconnectTimerRef.current = null;
+        if (peerRef.current !== pc || pc.signalingState === 'closed') return;
+        try {
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          await sendSignal('offer', { type: offer.type, sdp: offer.sdp || '' });
+        } catch (e) {
+          setError(e instanceof Error ? e.message : t('تعذرت إعادة الاتصال. حاول بدء الاتصال مرة أخرى.', 'Could not restart the connection. Please reconnect.'));
+        }
+      }, pc.connectionState === 'failed' ? 700 : 2500);
     };
     let media: MediaStream;
     try {
-      media = localStreamRef.current || await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      media = localStreamRef.current || await navigator.mediaDevices.getUserMedia(getMicrophoneConstraints());
       localStreamRef.current = media;
-      media.getAudioTracks().forEach(track => { track.enabled = true; pc.addTrack(track, media); });
+      media.getAudioTracks().forEach(track => { track.enabled = true; track.contentHint = 'speech'; pc.addTrack(track, media); });
       setMuted(false);
     } catch (error) {
       pc.close();
@@ -412,6 +451,7 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
   };
 
   const cleanup = () => {
+    if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current); reconnectTimerRef.current = null;
     boardDataChannelRef.current?.close(); boardDataChannelRef.current = null; realtimeStrokeRef.current = null;
     peerRef.current?.close(); peerRef.current = null; videoSenderRef.current = null;
     localStreamRef.current?.getTracks().forEach(track => track.stop()); localStreamRef.current = null;
@@ -446,11 +486,38 @@ export default function LiveClassroom({ mode, token = '', inviteToken = '', engl
     }
     try {
       // Must be called directly from the user's click; browsers require a fresh user gesture.
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 15, max: 24 } },
+          audio: false,
+        });
+      } catch (captureError) {
+        // Some mobile/desktop browsers expose screen capture but reject advanced constraints.
+        if (captureError instanceof DOMException && captureError.name === 'OverconstrainedError') {
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        } else {
+          throw captureError;
+        }
+      }
       const videoTracks = stream.getVideoTracks();
       if (!videoTracks.length) throw new Error(t('لم يتم اختيار مصدر فيديو للمشاركة.', 'No video source was selected for sharing.'));
       screenStreamRef.current = stream;
-      for (const track of videoTracks) await videoSenderRef.current.replaceTrack(track);
+      for (const track of videoTracks) {
+        track.contentHint = 'detail';
+        await videoSenderRef.current.replaceTrack(track);
+      }
+      try {
+        const senderParameters = videoSenderRef.current.getParameters();
+        if (senderParameters.encodings?.length) {
+          senderParameters.encodings[0].maxBitrate = 2_500_000;
+          senderParameters.encodings[0].maxFramerate = 20;
+          senderParameters.degradationPreference = 'maintain-resolution';
+          await videoSenderRef.current.setParameters(senderParameters);
+        }
+      } catch {
+        // Keep browser defaults when an implementation does not support sender tuning.
+      }
       videoTracks.forEach(track => { track.onended = () => stopShare(); });
       setSharing(true);
       setError('');
