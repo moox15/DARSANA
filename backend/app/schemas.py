@@ -72,6 +72,15 @@ class AssignedQuizSummary(BaseModel):
     assigned_at: datetime
 
 
+class ClassQuizAttemptRecord(BaseModel):
+    id: int
+    student_name: str
+    score: int
+    total: int
+    percentage: int
+    submitted_at: datetime
+
+
 class TeacherClassSummary(BaseModel):
     id: int
     name: str
