@@ -48,6 +48,16 @@ class AttemptRecord(BaseModel):
     submitted_at: datetime
 
 
+class StudentAttemptRecord(BaseModel):
+    id: int
+    quiz_title: str
+    subject: str
+    score: int
+    total: int
+    percentage: int
+    submitted_at: datetime
+
+
 class TeacherQuizCreated(BaseModel):
     id: int
     title: str
