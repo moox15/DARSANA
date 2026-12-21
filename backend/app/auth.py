@@ -110,7 +110,7 @@ def register(payload: RegisterInput, db: Session = Depends(get_db)):
         full_name=payload.full_name.strip(), email=email,
         password_hash=hash_password(payload.password), phone="",
         referral_code=code, referred_by_id=referrer.id if referrer else None,
-        active_plan="pro", expires_at=now + timedelta(days=7),
+        account_type=payload.account_type, active_plan="pro", expires_at=now + timedelta(days=7),
         welcome_trial_expires_at=now + timedelta(days=7), trial_used=True,
     )
     db.add(account)
