@@ -65,6 +65,7 @@ def session_response(account: SubscriptionAccount, db: Session) -> AuthResponse:
         expires_at=account.expires_at,
         welcome_trial_expires_at=account.welcome_trial_expires_at,
         referral_code=account.referral_code,
+        account_type=account.account_type or "teacher",
     )
 
 
@@ -159,7 +160,7 @@ def google_login(payload: GoogleLoginInput, db: Session = Depends(get_db)):
             access_token_hash=token_hash(secrets.token_urlsafe(48)),
             full_name=str(claims.get("name") or email.split("@")[0])[:120],
             email=email, google_sub=google_sub, phone="", referral_code=code,
-            referred_by_id=referrer.id if referrer else None, active_plan="pro",
+            referred_by_id=referrer.id if referrer else None, account_type=payload.account_type, active_plan="pro",
             expires_at=now + timedelta(days=7), welcome_trial_expires_at=now + timedelta(days=7), trial_used=True,
         )
         db.add(account)
@@ -185,6 +186,7 @@ def auth_me(authorization: str | None = Header(default=None), db: Session = Depe
         expires_at=account.expires_at,
         welcome_trial_expires_at=account.welcome_trial_expires_at,
         referral_code=account.referral_code,
+        account_type=account.account_type or "teacher",
     )
 
 
