@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { getStudentAttempts, type StudentAttempt } from '../quizApi';
 import { Home, Trophy, BookOpen, UserRound, Gamepad2, Map, Presentation, PenLine, Zap, Award, FlaskConical, BookMarked, Star, Play, ChevronLeft, CheckCircle2, Lock, Languages, LogOut, Sparkles } from 'lucide-react';
 
-type Props = { studentName: string; english: boolean; onLanguage: () => void; onLogout: () => void };
+type Props = { studentName: string; token: string; english: boolean; onLanguage: () => void; onLogout: () => void };
 type Module = { id: string; ar: string; en: string; subAr: string; subEn: string; icon: typeof Gamepad2; tone: string; ready?: boolean };
 
 const modules: Module[] = [
@@ -22,7 +23,7 @@ const questions = [
   { q: 'ما جمع كلمة كتاب؟', en: 'What is the plural of book in Arabic?', options: ['كاتب', 'مكتبة', 'كتب'], answer: 2, explain: 'جمع كتاب هو كتب.' },
 ];
 
-export default function StudentPortal({ studentName, english, onLanguage, onLogout }: Props) {
+export default function StudentPortal({ studentName, token, english, onLanguage, onLogout }: Props) {
   const t = (ar: string, en: string) => english ? en : ar;
   const [tab, setTab] = useState<'home' | 'league' | 'library' | 'profile'>('home');
   const [activeModule, setActiveModule] = useState<Module | null>(null);
@@ -35,6 +36,14 @@ export default function StudentPortal({ studentName, english, onLanguage, onLogo
   const [completed, setCompleted] = useState<string[]>(() => JSON.parse(localStorage.getItem('darsana-student-completed') || '[]'));
   const [quizCode, setQuizCode] = useState('');
   const [quizCodeError, setQuizCodeError] = useState('');
+  const [attempts, setAttempts] = useState<StudentAttempt[]>([]);
+  const [attemptsError, setAttemptsError] = useState('');
+  useEffect(() => {
+    let active = true;
+    getStudentAttempts(token).then(rows => { if (active) { setAttempts(rows); setAttemptsError(''); } })
+      .catch(error => { if (active) setAttemptsError(error instanceof Error ? error.message : t('تعذر تحميل النتائج','Could not load results')); });
+    return () => { active = false; };
+  }, [token]);
   const openTeacherQuiz = () => { const code = quizCode.trim().toUpperCase(); if (!/^[A-Z0-9-]{4,32}$/.test(code)) { setQuizCodeError(t('اكتب كود الاختبار بشكل صحيح.','Enter a valid quiz code.')); return; } window.location.assign('/quiz/' + encodeURIComponent(code)); };
   const percent = useMemo(() => Math.round((completed.length / modules.length) * 100), [completed]);
   const selectModule = (item: Module) => {
@@ -80,6 +89,10 @@ export default function StudentPortal({ studentName, english, onLanguage, onLogo
         <section className="student-module-grid">{modules.map(item => <button className="student-module-card" key={item.id} onClick={() => selectModule(item)}><span className={`student-module-icon ${item.tone}`}>{<item.icon size={27}/>}</span><b>{t(item.ar,item.en)}</b><small>{t(item.subAr,item.subEn)}</small>{completed.includes(item.id) && <CheckCircle2 className="student-done" size={17}/>}</button>)}</section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('اختبارات المدرسين','Teacher quizzes')}</h2><p>{t('ادخل كود الاختبار اللي المدرس شاركه معاك','Enter the quiz code shared by your teacher')}</p></div></div>
         <section className="student-join-quiz"><label>{t('كود الاختبار','Quiz code')}<input value={quizCode} onChange={e => {setQuizCode(e.target.value.toUpperCase());setQuizCodeError('')}} placeholder={t('مثال: ABC123','Example: ABC123')} maxLength={32}/></label><button onClick={openTeacherQuiz} disabled={!quizCode.trim()}>{t('دخول الاختبار','Open quiz')} <ChevronLeft size={17}/></button>{quizCodeError && <small role="alert">{quizCodeError}</small>}</section>
+        <div className="student-section-heading student-game-heading"><div><h2>{t('نتائجي','My results')}</h2><p>{t('درجات الاختبارات التي سلّمتها من حسابك','Your submitted quiz results')}</p></div></div>
+        <section className="student-results-list">
+          {attemptsError ? <p role="alert">{attemptsError}</p> : attempts.length === 0 ? <p>{t('لسه ما حلّتش اختبارات مرتبطة بحسابك.','No account-linked quiz attempts yet.')}</p> : attempts.slice(0, 5).map(item => <article key={item.id}><div><b>{item.quiz_title}</b><small>{item.subject || t('اختبار','Quiz')} · {new Date(item.submitted_at).toLocaleDateString(english ? 'en-US' : 'ar-EG')}</small></div><strong>{item.score}/{item.total}<small>{item.percentage}%</small></strong></article>)}
+        </section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('العب واتعلم','Play and learn')}</h2><p>{t('تحديات قصيرة تكسبك نقاط','Short challenges earn you points')}</p></div></div>
         <button className="student-game-card" onClick={startGame}><span className="student-game-icon"><Gamepad2 size={30}/></span><span><b>{t('لعبة دقيقتي','Two-minute game')}</b><small>{t('3 أسئلة سريعة في معلومات متنوعة','3 quick general knowledge questions')}</small></span><ChevronLeft size={20}/></button>
       </>}
