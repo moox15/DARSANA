@@ -58,7 +58,7 @@ def create_app() -> FastAPI:
         inspector = inspect(engine)
         if "subscription_accounts" in inspector.get_table_names():
             cols = {item["name"] for item in inspector.get_columns("subscription_accounts")}
-            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE", "referral_code": "VARCHAR(16)", "referred_by_id": "INTEGER", "welcome_trial_expires_at": "TIMESTAMP", "welcome_trial_review_status": "VARCHAR(16) NOT NULL DEFAULT 'pending'", "welcome_trial_reviewed_at": "TIMESTAMP"}
+            additions = {"email": "VARCHAR(254)", "password_hash": "VARCHAR(256)", "google_sub": "VARCHAR(128)", "reset_token_hash": "VARCHAR(64)", "reset_expires_at": "TIMESTAMP", "trial_used": "BOOLEAN NOT NULL DEFAULT FALSE", "referral_code": "VARCHAR(16)", "referred_by_id": "INTEGER", "welcome_trial_expires_at": "TIMESTAMP", "welcome_trial_review_status": "VARCHAR(16) NOT NULL DEFAULT 'pending'", "welcome_trial_reviewed_at": "TIMESTAMP", "account_type": "VARCHAR(16) NOT NULL DEFAULT 'teacher'"}
             with engine.begin() as connection:
                 for name, kind in additions.items():
                     if name not in cols:
