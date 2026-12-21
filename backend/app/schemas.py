@@ -48,6 +48,32 @@ class AttemptRecord(BaseModel):
     submitted_at: datetime
 
 
+class TeacherClassCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class TeacherClassSummary(BaseModel):
+    id: int
+    name: str
+    join_code: str
+    student_count: int
+    created_at: datetime
+
+
+class StudentClassSummary(BaseModel):
+    id: int
+    name: str
+    teacher_name: str
+    joined_at: datetime
+
+
+class ClassStudentRecord(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    joined_at: datetime
+
+
 class StudentAttemptRecord(BaseModel):
     id: int
     quiz_title: str
