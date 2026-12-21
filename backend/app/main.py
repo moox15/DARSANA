@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord,
 )
 
 
@@ -991,6 +991,36 @@ def create_app() -> FastAPI:
         assignment = ClassQuizAssignment(class_id=class_id, quiz_id=quiz.id, assigned_by_id=teacher.id)
         db.add(assignment); db.commit(); db.refresh(assignment)
         return {"status": "assigned", "assignment_id": assignment.id}
+
+    @app.get("/api/teacher/classes/{class_id}/quizzes/{quiz_id}/results", response_model=list[ClassQuizAttemptRecord])
+    def get_class_quiz_results(class_id: int, quiz_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        classroom = db.get(TeacherClass, class_id)
+        if classroom is None or classroom.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        assignment = db.scalar(select(ClassQuizAssignment).where(
+            ClassQuizAssignment.class_id == class_id, ClassQuizAssignment.quiz_id == quiz_id,
+            ClassQuizAssignment.assigned_by_id == teacher.id,
+        ))
+        if assignment is None:
+            raise HTTPException(status_code=404, detail="Quiz assignment not found")
+        quiz = db.get(Quiz, quiz_id)
+        if quiz is None or quiz.account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Quiz not found")
+        rows = db.execute(
+            select(Attempt, SubscriptionAccount)
+            .join(SubscriptionAccount, Attempt.student_account_id == SubscriptionAccount.id)
+            .join(ClassMembership, ClassMembership.student_account_id == SubscriptionAccount.id)
+            .where(Attempt.quiz_id == quiz_id, ClassMembership.class_id == class_id)
+            .order_by(Attempt.submitted_at.desc())
+        ).all()
+        return [ClassQuizAttemptRecord(
+            id=attempt.id, student_name=student.full_name, score=attempt.score,
+            total=attempt.total, percentage=round(attempt.score / max(attempt.total, 1) * 100),
+            submitted_at=attempt.submitted_at,
+        ) for attempt, student in rows]
 
     @app.get("/api/student/assigned-quizzes", response_model=list[AssignedQuizSummary])
     def list_student_assigned_quizzes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
