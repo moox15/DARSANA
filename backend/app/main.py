@@ -19,7 +19,7 @@ from .schemas import (
     AdminPaymentRequest, AttemptCreate, AttemptRecord, AttemptResult,
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
-    AdminLoginInput, AdminLoginResponse,
+    AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
 )
 
 
@@ -72,6 +72,12 @@ def create_app() -> FastAPI:
             if "account_id" not in cols:
                 with engine.begin() as connection:
                     connection.execute(text("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS account_id INTEGER"))
+        if "quiz_attempts" in inspector.get_table_names():
+            cols = {item["name"] for item in inspector.get_columns("quiz_attempts")}
+            with engine.begin() as connection:
+                if "student_account_id" not in cols:
+                    connection.execute(text("ALTER TABLE quiz_attempts ADD COLUMN student_account_id INTEGER REFERENCES subscription_accounts(id) ON DELETE SET NULL"))
+                connection.execute(text("CREATE INDEX IF NOT EXISTS ix_quiz_attempts_student_account_id ON quiz_attempts (student_account_id)"))
         # Backfill support chat fields for existing deployments.
         inspector = inspect(engine)
         with engine.begin() as connection:
@@ -870,12 +876,15 @@ def create_app() -> FastAPI:
         return public_quiz(quiz)
 
     @app.post("/api/public/quizzes/{share_code}/attempts", response_model=AttemptResult, status_code=201)
-    def submit_attempt(share_code: str, payload: AttemptCreate, db: Session = Depends(get_db)):
+    def submit_attempt(share_code: str, payload: AttemptCreate, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         quiz = db.scalar(select(Quiz).where(Quiz.share_code == share_code))
         if quiz is None:
             raise HTTPException(status_code=404, detail="Quiz not found")
         if not payload.student_name.strip():
             raise HTTPException(status_code=422, detail="Student name is required")
+        student_account = require_account(authorization, db) if authorization else None
+        if student_account is not None and (student_account.account_type or "teacher") != "student":
+            raise HTTPException(status_code=403, detail="Only student accounts can link quiz attempts")
         total = len(quiz.questions)
         score = 0
         for index, question in enumerate(quiz.questions):
@@ -883,7 +892,9 @@ def create_app() -> FastAPI:
             if selected is not None and 0 <= selected < len(question["options"]) and selected == question["answer"]:
                 score += 1
         attempt = Attempt(
-            quiz_id=quiz.id, student_name=payload.student_name.strip(),
+            quiz_id=quiz.id,
+            student_account_id=student_account.id if student_account else None,
+            student_name=student_account.full_name if student_account else payload.student_name.strip(),
             answers={str(k): v for k, v in payload.answers.items()}, score=score, total=total,
         )
         db.add(attempt)
@@ -893,6 +904,24 @@ def create_app() -> FastAPI:
             score=score, total=total, percentage=round(score / total * 100),
             submitted_at=attempt.submitted_at,
         )
+
+    @app.get("/api/student/attempts", response_model=list[StudentAttemptRecord])
+    def get_student_attempts(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        account = require_account(authorization, db)
+        if (account.account_type or "teacher") != "student":
+            raise HTTPException(status_code=403, detail="Student account required")
+        rows = db.execute(
+            select(Attempt, Quiz).join(Quiz, Attempt.quiz_id == Quiz.id)
+            .where(Attempt.student_account_id == account.id)
+            .order_by(Attempt.submitted_at.desc())
+            .limit(100)
+        ).all()
+        return [StudentAttemptRecord(
+            id=attempt.id, quiz_title=quiz.title, subject=quiz.subject,
+            score=attempt.score, total=attempt.total,
+            percentage=round(attempt.score / max(attempt.total, 1) * 100),
+            submitted_at=attempt.submitted_at,
+        ) for attempt, quiz in rows]
 
     @app.get("/api/teacher/quizzes/{quiz_id}/results", response_model=list[AttemptRecord])
     def get_results(
