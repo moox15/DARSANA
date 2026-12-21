@@ -230,7 +230,7 @@ export default function App() {
     { label: t('مركز درسنا', 'DARSANA Hub'), icon: Newspaper, action: () => setView('news'), active: view === 'news' },
   ], [english, view, supportUnread, notificationUnread]);
 
-  if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
+  if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode} initialStudentName={accountName}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
   if (classroomInviteToken) return <LiveClassroom mode="student" inviteToken={decodeURIComponent(classroomInviteToken)} english={english}/>;
   if (window.location.pathname === '/reset-password') return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
