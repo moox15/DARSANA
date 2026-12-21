@@ -17,14 +17,33 @@ export default function ClassroomsPage({ token, english }: { token: string; engl
   const [classQuizzes, setClassQuizzes] = useState<AssignedQuiz[]>([]);
   const [resultQuiz, setResultQuiz] = useState<AssignedQuiz | null>(null);
   const [quizResults, setQuizResults] = useState<ClassQuizAttempt[]>([]);
-  const [resultsLoading, setResultsLoading] = useState(false);\n  const [quizSummary, setQuizSummary] = useState<ClassQuizSummary | null>(null);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [quizSummary, setQuizSummary] = useState<ClassQuizSummary | null>(null);
   const refresh = async () => { setLoading(true); try { setClasses(await getTeacherClasses(token)); setError(''); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحميل الفصول','Could not load classes')); } finally { setLoading(false); } };
   useEffect(() => { void refresh(); }, [token]);
   const create = async () => { if (name.trim().length < 2) return; try { await createTeacherClass(token, name.trim()); setName(''); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر إنشاء الفصل','Could not create class')); } };
   const open = async (id: number) => { setSelected(id); try { setStudents(await getClassStudents(token, id)); setError(''); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحميل الطلاب','Could not load students')); } };
   const copy = (code: string) => { void navigator.clipboard?.writeText(code); };
   const openClassQuizzes = async (classId: number) => { setQuizClassId(classId); setResultQuiz(null); setError(''); try { setClassQuizzes(await getClassAssignedQuizzes(token, classId)); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحميل اختبارات الفصل','Could not load class quizzes')); } };
-  const openResults = async (quiz: AssignedQuiz) => { setResultQuiz(quiz); setResultsLoading(true); setQuizSummary(null); setError(''); try { const [attempts, summary] = await Promise.all([getClassQuizResults(token, quiz.class_id, quiz.id), getClassQuizSummary(token, quiz.class_id, quiz.id)]); setQuizResults(attempts); setQuizSummary(summary); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحميل النتائج','Could not load results')); } finally { setResultsLoading(false); } };\n  const exportResults = () => { if (!resultQuiz || !quizSummary) return; const safe = (value: string | number) => { const raw = String(value); const protectedValue = /^[=+\\-@\\t\\r]/.test(raw) ? \\"'\\" + raw : raw; return \\"\\"\\" + protectedValue.replace(/\\"/g, '\\"\\"') + \\"\\"\\"; }; const rows = [[t('اسم الطالب','Student'),t('الحالة','Status'),t('الدرجة','Score'),t('النهاية','Total'),t('النسبة','Percentage'),t('تاريخ التسليم','Submitted at')]]; for (const row of quizResults) rows.push([row.student_name,t('تم التسليم','Submitted'),row.score,row.total,row.percentage+'%',new Date(row.submitted_at).toLocaleString(english?'en-US':'ar-EG')]); for (const student of quizSummary.pending_students) rows.push([student.full_name,t('لم يسلم','Not submitted'),'','','','']); const csv='\\uFEFF'+rows.map(row=>row.map(value=>safe(value)).join(',')).join('\\r\\n'); const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); const link=document.createElement('a'); link.href=url; link.download='DARSANA-'+resultQuiz.share_code+'-results.csv'; link.click(); URL.revokeObjectURL(url); };
+  const openResults = async (quiz: AssignedQuiz) => { setResultQuiz(quiz); setResultsLoading(true); setQuizSummary(null); setError(''); try { const [attempts, summary] = await Promise.all([getClassQuizResults(token, quiz.class_id, quiz.id), getClassQuizSummary(token, quiz.class_id, quiz.id)]); setQuizResults(attempts); setQuizSummary(summary); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر تحميل النتائج','Could not load results')); } finally { setResultsLoading(false); } };
+  const exportResults = () => {
+    if (!resultQuiz || !quizSummary) return;
+    const safe = (value: string | number) => {
+      const raw = String(value);
+      const protectedValue = /^[=+\\-@\\t\\r]/.test(raw) ? "'" + raw : raw;
+      return '"' + protectedValue.replace(/"/g, '""') + '"';
+    };
+    const rows: (string | number)[][] = [[t('اسم الطالب','Student'), t('الحالة','Status'), t('الدرجة','Score'), t('النهاية','Total'), t('النسبة','Percentage'), t('تاريخ التسليم','Submitted at')]];
+    for (const row of quizResults) rows.push([row.student_name, t('تم التسليم','Submitted'), row.score, row.total, row.percentage + '%', new Date(row.submitted_at).toLocaleString(english ? 'en-US' : 'ar-EG')]);
+    for (const student of quizSummary.pending_students) rows.push([student.full_name, t('لم يسلم','Not submitted'), '', '', '', '']);
+    const csv = '\uFEFF' + rows.map(row => row.map(value => safe(value)).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'DARSANA-' + resultQuiz.share_code + '-results.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   const assign = async (classId: number) => { const code = (quizCodes[classId] || '').trim(); if (!code || assigning !== null) return; setAssigning(classId); setError(''); setNotice(''); try { const result = await assignQuizToClass(token, classId, code); setNotice(result.status === 'already_assigned' ? t('الاختبار مضاف للفصل بالفعل.','Quiz is already assigned to this class.') : t('تم إضافة الاختبار للفصل بنجاح.','Quiz assigned to the class.')); setQuizCodes(items => ({...items, [classId]: ''})); } catch (e) { setError(e instanceof Error ? e.message : t('تعذر إضافة الاختبار.','Could not assign quiz.')); } finally { setAssigning(null); } };
   return <section className="page-content">
     <div className="welcome-row"><div><div className="eyebrow">DARSANA / CLASSROOMS</div><h1>{t('فصولي الدراسية','My classrooms')}</h1><p>{t('أنشئ فصلًا وشارك كود الانضمام مع طلابك.','Create a class and share its join code with your students.')}</p></div></div>
