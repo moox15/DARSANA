@@ -38,7 +38,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         callback: async response => {
           setBusy(true); setError('');
           try {
-            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential, referral_code: referralCode || null }) });
+            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential, referral_code: referralCode || null, account_type: accountType }) });
             onAuthenticated(result.access_token, result.account_type || 'teacher');
           } catch (e) { setError(e instanceof Error ? e.message : 'Google sign-in failed'); }
           finally { setBusy(false); }
