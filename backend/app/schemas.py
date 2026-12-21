@@ -115,6 +115,7 @@ class RegisterInput(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=8, max_length=128)
     referral_code: str | None = Field(default=None, min_length=4, max_length=16)
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class LoginInput(BaseModel):
@@ -125,6 +126,7 @@ class LoginInput(BaseModel):
 class GoogleLoginInput(BaseModel):
     credential: str = Field(min_length=20)
     referral_code: str | None = Field(default=None, min_length=4, max_length=16)
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class AuthResponse(BaseModel):
@@ -142,6 +144,7 @@ class AuthResponse(BaseModel):
     trial_used: bool = False
     welcome_trial_review_status: str | None = None
     referral_code: str | None = None
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class ForgotPasswordInput(BaseModel):
