@@ -28,6 +28,7 @@ class Attempt(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     quiz_id: Mapped[int] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True, nullable=False)
+    student_account_id: Mapped[int | None] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="SET NULL"), index=True, nullable=True)
     student_name: Mapped[str] = mapped_column(String(120), nullable=False)
     answers: Mapped[dict] = mapped_column(JSON, nullable=False)
     score: Mapped[int] = mapped_column(Integer, nullable=False)
