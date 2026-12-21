@@ -701,3 +701,16 @@ table{max-width:100%}
 .student-join-quiz>button:disabled{opacity:.45;cursor:not-allowed}
 .student-join-quiz>small{grid-column:1/-1;color:#b34852;font-size:10px}
 @media(max-width:520px){.student-join-quiz{grid-template-columns:minmax(0,1fr);gap:9px}.student-join-quiz>button{width:100%}}
+
+
+/* Student account-linked quiz history */
+.student-results-list{display:grid;gap:9px;margin:0 0 22px}
+.student-results-list>p{margin:0;padding:16px 18px;border:1px dashed #e7ddea;border-radius:16px;background:#fff;color:#95889a;font-size:12px}
+.student-results-list article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border:1px solid #eee4ef;border-radius:15px;background:#fff;color:#382444}
+.student-results-list article>div{min-width:0;display:grid;gap:4px}
+.student-results-list article b{font-size:13px;overflow-wrap:anywhere}
+.student-results-list article small{display:block;color:#988d9a;font-size:10px}
+.student-results-list article>strong{flex:0 0 auto;display:grid;justify-items:center;gap:2px;color:#3a204b;font-size:15px}
+.student-results-list article>strong small{color:#3b9a70;font-size:10px}
+.student-english .student-results-list article{direction:ltr;text-align:left}
+@media(max-width:560px){.student-results-list article{padding:12px}.student-results-list article b{font-size:12px}.student-results-list article>strong{font-size:13px}}
