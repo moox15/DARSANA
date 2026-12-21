@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost, TeacherClass, ClassMembership
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost, TeacherClass, ClassMembership, ClassQuizAssignment
 from .auth import router as auth_router
 from .live_classroom import router as live_classroom_router
 from .schemas import (
@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary,
 )
 
 
@@ -971,6 +971,45 @@ def create_app() -> FastAPI:
             .where(ClassMembership.student_account_id == student.id).order_by(ClassMembership.joined_at.desc())).all()
         return [StudentClassSummary(id=cls.id, name=cls.name, teacher_name=teacher.full_name, joined_at=membership.joined_at)
             for membership, cls, teacher in joined]
+
+    @app.post("/api/teacher/classes/{class_id}/quizzes", status_code=201)
+    def assign_quiz_to_class(class_id: int, payload: ClassQuizAssignInput, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        if payload.class_id != class_id:
+            raise HTTPException(status_code=422, detail="Class id mismatch")
+        classroom = db.get(TeacherClass, class_id)
+        if classroom is None or classroom.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        quiz = db.scalar(select(Quiz).where(Quiz.share_code == payload.share_code.strip().upper()))
+        if quiz is None or quiz.account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Published quiz not found")
+        existing = db.scalar(select(ClassQuizAssignment).where(ClassQuizAssignment.class_id == class_id, ClassQuizAssignment.quiz_id == quiz.id))
+        if existing:
+            return {"status": "already_assigned", "assignment_id": existing.id}
+        assignment = ClassQuizAssignment(class_id=class_id, quiz_id=quiz.id, assigned_by_id=teacher.id)
+        db.add(assignment); db.commit(); db.refresh(assignment)
+        return {"status": "assigned", "assignment_id": assignment.id}
+
+    @app.get("/api/student/assigned-quizzes", response_model=list[AssignedQuizSummary])
+    def list_student_assigned_quizzes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        student = require_account(authorization, db)
+        if (student.account_type or "teacher") != "student":
+            raise HTTPException(status_code=403, detail="Student account required")
+        rows = db.execute(
+            select(ClassQuizAssignment, TeacherClass, Quiz, SubscriptionAccount)
+            .join(TeacherClass, ClassQuizAssignment.class_id == TeacherClass.id)
+            .join(Quiz, ClassQuizAssignment.quiz_id == Quiz.id)
+            .join(SubscriptionAccount, TeacherClass.teacher_account_id == SubscriptionAccount.id)
+            .join(ClassMembership, ClassMembership.class_id == TeacherClass.id)
+            .where(ClassMembership.student_account_id == student.id)
+            .order_by(ClassQuizAssignment.assigned_at.desc())
+        ).all()
+        return [AssignedQuizSummary(id=quiz.id, title=quiz.title, subject=quiz.subject,
+            share_code=quiz.share_code, class_id=classroom.id, class_name=classroom.name,
+            teacher_name=teacher.full_name, assigned_at=assignment.assigned_at)
+            for assignment, classroom, quiz, teacher in rows]
 
     @app.get("/api/student/attempts", response_model=list[StudentAttemptRecord])
     def get_student_attempts(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
