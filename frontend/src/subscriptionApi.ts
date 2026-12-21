@@ -33,6 +33,14 @@ export async function reviewPaymentRequest(id: number, token: string, action: 'a
 
 
 export type TeacherAccount = { id: number; full_name: string; email: string; plan: Plan; expires_at: string | null };
+export type TeacherClass = { id: number; name: string; join_code: string; student_count: number; created_at: string };
+export type StudentClass = { id: number; name: string; teacher_name: string; joined_at: string };
+export type ClassStudent = { id: number; full_name: string; email: string; joined_at: string };
+export async function getTeacherClasses(token: string): Promise<TeacherClass[]> { return apiRequest('/api/teacher/classes', { headers: { Authorization: 'Bearer ' + token } }); }
+export async function createTeacherClass(token: string, name: string): Promise<TeacherClass> { return apiRequest('/api/teacher/classes', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ name }) }); }
+export async function getClassStudents(token: string, classId: number): Promise<ClassStudent[]> { return apiRequest('/api/teacher/classes/' + classId + '/students', { headers: { Authorization: 'Bearer ' + token } }); }
+export async function getStudentClasses(token: string): Promise<StudentClass[]> { return apiRequest('/api/student/classes', { headers: { Authorization: 'Bearer ' + token } }); }
+export async function joinStudentClass(token: string, joinCode: string): Promise<StudentClass> { return apiRequest('/api/student/classes/join', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ join_code: joinCode }) }); }
 export async function getTeacherAccount(token: string): Promise<TeacherAccount> {
   return apiRequest<TeacherAccount>('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } });
 }
