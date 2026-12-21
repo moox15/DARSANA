@@ -691,3 +691,13 @@ table{max-width:100%}
 @media(min-width:900px){.student-module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.student-module-card{min-height:172px}.student-content{padding-top:30px}}
 @media(max-width:760px){.student-topbar{height:60px;padding:0 14px}.student-content{padding:15px 13px 25px}.student-hero{min-height:205px;padding:22px 20px;border-radius:22px}.student-hero h1{font-size:23px}.student-hero p{font-size:11px;max-width:280px}.student-hero-art{width:95px;height:120px;margin-inline-start:-12px}.student-dice{width:72px;height:72px;border-radius:20px;font-size:42px}.student-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.student-module-card{min-height:138px;padding:12px 8px;border-radius:18px}.student-module-icon{width:65px;height:65px}.student-module-card b{font-size:12px}.student-module-card small{font-size:9px}.student-section-heading h2{font-size:17px}.student-progress-card{padding:14px 15px}.student-game-card{padding:12px}.student-inner-page h1{font-size:22px}}
 @media(max-width:380px){.student-hero-art{display:none}.student-module-card{min-height:128px}.student-module-icon{width:58px;height:58px}.student-top-actions{gap:5px}.student-points{font-size:10px;padding:7px 9px}}
+
+
+.student-join-quiz{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;padding:17px 18px;border:1px solid #eee4ef;border-radius:18px;background:#fff}
+.student-join-quiz label{display:grid;gap:6px;color:#66556d;font-size:11px;font-weight:800}
+.student-join-quiz input{width:100%;min-width:0;min-height:44px;border:1px solid #e9e0eb;border-radius:11px;padding:10px 12px;background:#fff;color:#35213f;font:700 14px 'DM Sans';letter-spacing:1.2px;outline:none}
+.student-join-quiz input:focus{border-color:#8c6a9a;box-shadow:0 0 0 3px #8c6a9a18}
+.student-join-quiz>button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:11px;padding:9px 15px;background:#3a204b;color:#fff;font:700 11px 'Cairo';cursor:pointer;white-space:nowrap}
+.student-join-quiz>button:disabled{opacity:.45;cursor:not-allowed}
+.student-join-quiz>small{grid-column:1/-1;color:#b34852;font-size:10px}
+@media(max-width:520px){.student-join-quiz{grid-template-columns:minmax(0,1fr);gap:9px}.student-join-quiz>button{width:100%}}
