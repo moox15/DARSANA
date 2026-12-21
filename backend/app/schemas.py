@@ -56,6 +56,22 @@ class StudentClassJoinInput(BaseModel):
     join_code: str = Field(min_length=4, max_length=12)
 
 
+class ClassQuizAssignInput(BaseModel):
+    class_id: int = Field(gt=0)
+    share_code: str = Field(min_length=4, max_length=32)
+
+
+class AssignedQuizSummary(BaseModel):
+    id: int
+    title: str
+    subject: str
+    share_code: str
+    class_id: int
+    class_name: str
+    teacher_name: str
+    assigned_at: datetime
+
+
 class TeacherClassSummary(BaseModel):
     id: int
     name: str
