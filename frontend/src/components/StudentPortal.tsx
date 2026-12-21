@@ -33,6 +33,9 @@ export default function StudentPortal({ studentName, english, onLanguage, onLogo
   const [finished, setFinished] = useState(false);
   const [points, setPoints] = useState(() => Number(localStorage.getItem('darsana-student-points') || 0));
   const [completed, setCompleted] = useState<string[]>(() => JSON.parse(localStorage.getItem('darsana-student-completed') || '[]'));
+  const [quizCode, setQuizCode] = useState('');
+  const [quizCodeError, setQuizCodeError] = useState('');
+  const openTeacherQuiz = () => { const code = quizCode.trim().toUpperCase(); if (!/^[A-Z0-9-]{4,32}$/.test(code)) { setQuizCodeError(t('اكتب كود الاختبار بشكل صحيح.','Enter a valid quiz code.')); return; } window.location.assign('/quiz/' + encodeURIComponent(code)); };
   const percent = useMemo(() => Math.round((completed.length / modules.length) * 100), [completed]);
   const selectModule = (item: Module) => {
     setActiveModule(item);
@@ -75,6 +78,8 @@ export default function StudentPortal({ studentName, english, onLanguage, onLogo
         <section className="student-progress-card"><div><b>{t('كمّل من حيث وقفت','Continue where you left off')}</b><span>{t('تقدّمك في استكشاف المنصة','Your platform exploration')}</span></div><strong>{percent}%</strong><div className="student-progress-track"><i style={{width:percent+'%'}}/></div></section>
         <div className="student-section-heading"><div><h2>{t('اختار هتتعلم إيه','What would you like to explore?')}</h2><p>{t('مساحات ممتعة للتعلّم والاكتشاف','Fun spaces to learn and discover')}</p></div></div>
         <section className="student-module-grid">{modules.map(item => <button className="student-module-card" key={item.id} onClick={() => selectModule(item)}><span className={`student-module-icon ${item.tone}`}>{<item.icon size={27}/>}</span><b>{t(item.ar,item.en)}</b><small>{t(item.subAr,item.subEn)}</small>{completed.includes(item.id) && <CheckCircle2 className="student-done" size={17}/>}</button>)}</section>
+        <div className="student-section-heading student-game-heading"><div><h2>{t('اختبارات المدرسين','Teacher quizzes')}</h2><p>{t('ادخل كود الاختبار اللي المدرس شاركه معاك','Enter the quiz code shared by your teacher')}</p></div></div>
+        <section className="student-join-quiz"><label>{t('كود الاختبار','Quiz code')}<input value={quizCode} onChange={e => {setQuizCode(e.target.value.toUpperCase());setQuizCodeError('')}} placeholder={t('مثال: ABC123','Example: ABC123')} maxLength={32}/></label><button onClick={openTeacherQuiz} disabled={!quizCode.trim()}>{t('دخول الاختبار','Open quiz')} <ChevronLeft size={17}/></button>{quizCodeError && <small role="alert">{quizCodeError}</small>}</section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('العب واتعلم','Play and learn')}</h2><p>{t('تحديات قصيرة تكسبك نقاط','Short challenges earn you points')}</p></div></div>
         <button className="student-game-card" onClick={startGame}><span className="student-game-icon"><Gamepad2 size={30}/></span><span><b>{t('لعبة دقيقتي','Two-minute game')}</b><small>{t('3 أسئلة سريعة في معلومات متنوعة','3 quick general knowledge questions')}</small></span><ChevronLeft size={20}/></button>
       </>}
