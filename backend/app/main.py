@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput,
 )
 
 
@@ -943,11 +943,11 @@ def create_app() -> FastAPI:
             for membership, student in joined]
 
     @app.post("/api/student/classes/join", response_model=StudentClassSummary, status_code=201)
-    def join_student_class(payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+    def join_student_class(payload: StudentClassJoinInput, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         student = require_account(authorization, db)
         if (student.account_type or "teacher") != "student":
             raise HTTPException(status_code=403, detail="Student account required")
-        code = str(payload.get("join_code") or "").strip().upper()
+        code = payload.join_code.strip().upper()
         if not code or len(code) > 12:
             raise HTTPException(status_code=422, detail="Enter a valid class code")
         row = db.scalar(select(TeacherClass).where(TeacherClass.join_code == code))
