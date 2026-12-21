@@ -30,7 +30,7 @@ export default function ClassroomsPage({ token, english }: { token: string; engl
     if (!resultQuiz || !quizSummary) return;
     const safe = (value: string | number) => {
       const raw = String(value);
-      const protectedValue = /^[=+\\-@\\t\\r]/.test(raw) ? "'" + raw : raw;
+      const protectedValue = ['=', '+', '-', '@', '\\t', '\\r'].includes(raw[0]) ? "'" + raw : raw;
       return '"' + protectedValue.replace(/"/g, '""') + '"';
     };
     const rows: (string | number)[][] = [[t('اسم الطالب','Student'), t('الحالة','Status'), t('الدرجة','Score'), t('النهاية','Total'), t('النسبة','Percentage'), t('تاريخ التسليم','Submitted at')]];
