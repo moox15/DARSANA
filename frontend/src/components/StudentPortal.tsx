@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getStudentAttempts, type StudentAttempt } from '../quizApi';
-import { getStudentClasses, joinStudentClass, type StudentClass } from '../subscriptionApi';
+import { getStudentAssignedQuizzes, getStudentClasses, joinStudentClass, type AssignedQuiz, type StudentClass } from '../subscriptionApi';
 import { Home, Trophy, BookOpen, UserRound, Gamepad2, Map, Presentation, PenLine, Zap, Award, FlaskConical, BookMarked, Star, Play, ChevronLeft, CheckCircle2, Lock, Languages, LogOut, Sparkles, School } from 'lucide-react';
 
 type Props = { studentName: string; token: string; english: boolean; onLanguage: () => void; onLogout: () => void };
@@ -40,6 +40,8 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
   const [attempts, setAttempts] = useState<StudentAttempt[]>([]);
   const [attemptsError, setAttemptsError] = useState('');
   const [classes, setClasses] = useState<StudentClass[]>([]);
+  const [assignedQuizzes, setAssignedQuizzes] = useState<AssignedQuiz[]>([]);
+  const [assignedQuizError, setAssignedQuizError] = useState('');
   const [classCode, setClassCode] = useState('');
   const [classMessage, setClassMessage] = useState('');
   const [classError, setClassError] = useState('');
@@ -51,8 +53,8 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
     return () => { active = false; };
   }, [token]);
   const refreshClasses = async () => { try { setClasses(await getStudentClasses(token)); } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر تحميل الفصول','Could not load classes')); } };
-  useEffect(() => { void refreshClasses(); }, [token]);
-  const joinClass = async () => { if (!classCode.trim() || joiningClass) return; setJoiningClass(true); setClassError(''); setClassMessage(''); try { const joined = await joinStudentClass(token, classCode.trim().toUpperCase()); setClassMessage(t('انضممت إلى فصل: ','You joined: ') + joined.name); setClassCode(''); await refreshClasses(); } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر الانضمام للفصل','Could not join class')); } finally { setJoiningClass(false); } };
+  useEffect(() => { void refreshClasses(); getStudentAssignedQuizzes(token).then(setAssignedQuizzes).catch(error => setAssignedQuizError(error instanceof Error ? error.message : t('تعذر تحميل اختبارات الفصل','Could not load class quizzes'))); }, [token]);
+  const joinClass = async () => { if (!classCode.trim() || joiningClass) return; setJoiningClass(true); setClassError(''); setClassMessage(''); try { const joined = await joinStudentClass(token, classCode.trim().toUpperCase()); setClassMessage(t('انضممت إلى فصل: ','You joined: ') + joined.name); setClassCode(''); await refreshClasses(); try { setAssignedQuizzes(await getStudentAssignedQuizzes(token)); } catch { /* keep existing assigned quizzes */ } } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر الانضمام للفصل','Could not join class')); } finally { setJoiningClass(false); } };
   const openTeacherQuiz = () => { const code = quizCode.trim().toUpperCase(); if (!/^[A-Z0-9-]{4,32}$/.test(code)) { setQuizCodeError(t('اكتب كود الاختبار بشكل صحيح.','Enter a valid quiz code.')); return; } window.location.assign('/quiz/' + encodeURIComponent(code)); };
   const percent = useMemo(() => Math.round((completed.length / modules.length) * 100), [completed]);
   const selectModule = (item: Module) => {
@@ -101,6 +103,10 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
         <div className="student-section-heading student-game-heading"><div><h2>{t('فصولي الدراسية','My classrooms')}</h2><p>{t('انضم لفصل المدرس باستخدام كود الدعوة','Join your teacher’s class with an invite code')}</p></div></div>
         <section className="student-join-quiz student-class-join"><label>{t('كود الفصل','Class code')}<input value={classCode} onChange={e=>{setClassCode(e.target.value.toUpperCase());setClassError('');setClassMessage('')}} placeholder={t('مثال: A1B2C3','Example: A1B2C3')} maxLength={12}/></label><button onClick={()=>void joinClass()} disabled={!classCode.trim() || joiningClass}>{joiningClass?t('جاري الانضمام...','Joining...'):t('انضمام للفصل','Join class')}</button>{classError&&<small role="alert">{classError}</small>}{classMessage&&<small className="class-success" role="status">{classMessage}</small>}</section>
         <section className="student-class-list">{classes.length===0?<p>{t('لسه ما انضمتش لأي فصل.','You have not joined a class yet.')}</p>:classes.map(cls=><article key={cls.id}><span><b>{cls.name}</b><small>{t('المدرس: ','Teacher: ')}{cls.teacher_name}</small></span><School size={20}/></article>)}</section>
+        <div className="student-section-heading student-game-heading"><div><h2>{t('اختبارات فصولي','Class assignments')}</h2><p>{t('الاختبارات التي أضافها مدرسوك للفصول المنضم إليها','Quizzes assigned by your teachers to your classrooms')}</p></div></div>
+        <section className="student-results-list">
+          {assignedQuizError ? <p role="alert">{assignedQuizError}</p> : assignedQuizzes.length === 0 ? <p>{t('لا توجد اختبارات مضافة لفصولك حاليًا.','No quizzes have been assigned to your classes yet.')}</p> : assignedQuizzes.map(item => <article key={item.id + '-' + item.class_id}><div><b>{item.title}</b><small>{item.subject || t('اختبار','Quiz')} · {item.class_name} · {t('المدرس: ','Teacher: ')}{item.teacher_name}</small></div><button className="outline-btn" onClick={()=>window.location.assign('/quiz/' + encodeURIComponent(item.share_code))}>{t('ابدأ الاختبار','Start quiz')} <ChevronLeft size={16}/></button></article>)}
+        </section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('نتائجي','My results')}</h2><p>{t('درجات الاختبارات التي سلّمتها من حسابك','Your submitted quiz results')}</p></div></div>
         <section className="student-results-list">
           {attemptsError ? <p role="alert">{attemptsError}</p> : attempts.length === 0 ? <p>{t('لسه ما حلّتش اختبارات مرتبطة بحسابك.','No account-linked quiz attempts yet.')}</p> : attempts.slice(0, 5).map(item => <article key={item.id}><div><b>{item.quiz_title}</b><small>{item.subject || t('اختبار','Quiz')} · {new Date(item.submitted_at).toLocaleDateString(english ? 'en-US' : 'ar-EG')}</small></div><strong>{item.score}/{item.total}<small>{item.percentage}%</small></strong></article>)}
