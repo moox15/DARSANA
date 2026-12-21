@@ -714,3 +714,25 @@ table{max-width:100%}
 .student-results-list article>strong small{color:#3b9a70;font-size:10px}
 .student-english .student-results-list article{direction:ltr;text-align:left}
 @media(max-width:560px){.student-results-list article{padding:12px}.student-results-list article b{font-size:12px}.student-results-list article>strong{font-size:13px}}
+
+
+/* Classroom management and student membership */
+.class-create-card{display:flex;align-items:end;gap:12px;max-width:760px;padding:18px;border:1px solid #e8eaf0;border-radius:16px;background:#fff;margin:18px 0}
+.class-create-card label{display:grid;gap:7px;flex:1;font-size:12px;font-weight:700;color:#526078}
+.class-create-card input{min-height:44px;border:1px solid #dfe4ec;border-radius:10px;padding:10px 12px;font:inherit}
+.class-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;max-width:1000px}
+.class-card{padding:18px;border:1px solid #e7eaf0;border-radius:17px;background:#fff;display:grid;gap:10px}
+.class-card-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#eef5f2;color:#286b54}
+.class-card h3{margin:0;font-size:16px}.class-card p{display:flex;align-items:center;gap:6px;margin:0;color:#7b8798;font-size:12px}
+.class-code-row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px dashed #b9c9c2;border-radius:10px;background:#f7fbf8;font-weight:800;letter-spacing:2px}
+.class-code-row button{border:0;background:transparent;color:#276b53;cursor:pointer}
+.class-students-panel{max-width:760px;margin-top:20px;padding:18px;border:1px solid #e7eaf0;border-radius:16px;background:#fff}
+.class-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.class-panel-heading h2{font-size:18px}
+.class-student-row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #f0f2f5}.class-student-row small{color:#8994a4}
+.class-error{color:#b34852;font-size:12px}
+.student-class-list{display:grid;gap:8px;margin:10px 0 20px}
+.student-class-list>p{padding:12px 14px;border:1px dashed #e8e0eb;border-radius:13px;color:#968b99;font-size:11px;background:#fff}
+.student-class-list article{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border:1px solid #eee4ef;border-radius:14px;background:#fff;color:#432653}
+.student-class-list article span{display:grid;gap:4px}.student-class-list article b{font-size:13px}.student-class-list article small{font-size:10px;color:#988d9a}
+.student-class-join .class-success{color:#2f8b61}
+@media(max-width:560px){.class-create-card{align-items:stretch;flex-direction:column}.class-create-card .primary-btn{width:100%;justify-content:center}.class-student-row{flex-direction:column;gap:4px}}
