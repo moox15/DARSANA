@@ -205,3 +205,11 @@ export type WeeklyTrialState = { id: number; title: string; body: string; expire
 export async function getWeeklyTrialState(): Promise<WeeklyTrialState | null> {
   return apiRequest('/api/public/weekly-trial');
 }
+
+export type AssignedQuiz = { id: number; title: string; subject: string; share_code: string; class_id: number; class_name: string; teacher_name: string; assigned_at: string };
+export async function assignQuizToClass(token: string, classId: number, shareCode: string) {
+  return apiRequest<{ status: string; assignment_id: number }>('/api/teacher/classes/' + classId + '/quizzes', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ class_id: classId, share_code: shareCode.trim().toUpperCase() }) });
+}
+export async function getStudentAssignedQuizzes(token: string): Promise<AssignedQuiz[]> {
+  return apiRequest('/api/student/assigned-quizzes', { headers: { Authorization: 'Bearer ' + token } });
+}
