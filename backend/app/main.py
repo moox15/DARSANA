@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord, ClassQuizSummary, ClassQuizPendingStudent,
 )
 
 
@@ -1037,6 +1037,60 @@ def create_app() -> FastAPI:
             total=attempt.total, percentage=round(attempt.score / max(attempt.total, 1) * 100),
             submitted_at=attempt.submitted_at,
         ) for attempt, student in rows]
+
+    @app.get("/api/teacher/classes/{class_id}/quizzes/{quiz_id}/summary", response_model=ClassQuizSummary)
+    def get_class_quiz_summary(class_id: int, quiz_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        classroom = db.get(TeacherClass, class_id)
+        if classroom is None or classroom.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        assignment = db.scalar(select(ClassQuizAssignment).where(
+            ClassQuizAssignment.class_id == class_id, ClassQuizAssignment.quiz_id == quiz_id,
+            ClassQuizAssignment.assigned_by_id == teacher.id,
+        ))
+        if assignment is None:
+            raise HTTPException(status_code=404, detail="Quiz assignment not found")
+        quiz = db.get(Quiz, quiz_id)
+        if quiz is None or quiz.account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Quiz not found")
+
+        members = db.execute(
+            select(SubscriptionAccount.id, SubscriptionAccount.full_name, SubscriptionAccount.email)
+            .join(ClassMembership, ClassMembership.student_account_id == SubscriptionAccount.id)
+            .where(ClassMembership.class_id == class_id)
+            .order_by(SubscriptionAccount.full_name.asc())
+        ).all()
+        attempts = db.execute(
+            select(Attempt, SubscriptionAccount)
+            .join(SubscriptionAccount, Attempt.student_account_id == SubscriptionAccount.id)
+            .join(ClassMembership, ClassMembership.student_account_id == SubscriptionAccount.id)
+            .where(Attempt.quiz_id == quiz_id, ClassMembership.class_id == class_id)
+            .order_by(Attempt.submitted_at.desc())
+        ).all()
+
+        # Use each student's best attempt for the class average; retain latest attempt on ties.
+        best_by_student = {}
+        for attempt, student in attempts:
+            percentage = round(attempt.score / max(attempt.total, 1) * 100)
+            previous = best_by_student.get(student.id)
+            if previous is None or percentage > previous["percentage"]:
+                best_by_student[student.id] = {"percentage": percentage}
+
+        pending = [
+            ClassQuizPendingStudent(id=member.id, full_name=member.full_name, email=member.email or "")
+            for member in members if member.id not in best_by_student
+        ]
+        submitted_count = len(best_by_student)
+        average = round(sum(item["percentage"] for item in best_by_student.values()) / submitted_count) if submitted_count else 0
+        return ClassQuizSummary(
+            class_student_count=len(members),
+            submitted_student_count=submitted_count,
+            pending_student_count=len(pending),
+            average_percentage=average,
+            pending_students=pending,
+        )
 
     @app.get("/api/student/assigned-quizzes", response_model=list[AssignedQuizSummary])
     def list_student_assigned_quizzes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
