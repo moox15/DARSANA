@@ -213,3 +213,11 @@ export async function assignQuizToClass(token: string, classId: number, shareCod
 export async function getStudentAssignedQuizzes(token: string): Promise<AssignedQuiz[]> {
   return apiRequest('/api/student/assigned-quizzes', { headers: { Authorization: 'Bearer ' + token } });
 }
+
+export type ClassQuizAttempt = { id: number; student_name: string; score: number; total: number; percentage: number; submitted_at: string };
+export async function getClassAssignedQuizzes(token: string, classId: number): Promise<AssignedQuiz[]> {
+  return apiRequest('/api/teacher/classes/' + classId + '/quizzes', { headers: { Authorization: 'Bearer ' + token } });
+}
+export async function getClassQuizResults(token: string, classId: number, quizId: number): Promise<ClassQuizAttempt[]> {
+  return apiRequest('/api/teacher/classes/' + classId + '/quizzes/' + quizId + '/results', { headers: { Authorization: 'Bearer ' + token } });
+}
