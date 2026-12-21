@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getStudentAttempts, type StudentAttempt } from '../quizApi';
-import { Home, Trophy, BookOpen, UserRound, Gamepad2, Map, Presentation, PenLine, Zap, Award, FlaskConical, BookMarked, Star, Play, ChevronLeft, CheckCircle2, Lock, Languages, LogOut, Sparkles } from 'lucide-react';
+import { getStudentClasses, joinStudentClass, type StudentClass } from '../subscriptionApi';
+import { Home, Trophy, BookOpen, UserRound, Gamepad2, Map, Presentation, PenLine, Zap, Award, FlaskConical, BookMarked, Star, Play, ChevronLeft, CheckCircle2, Lock, Languages, LogOut, Sparkles, School } from 'lucide-react';
 
 type Props = { studentName: string; token: string; english: boolean; onLanguage: () => void; onLogout: () => void };
 type Module = { id: string; ar: string; en: string; subAr: string; subEn: string; icon: typeof Gamepad2; tone: string; ready?: boolean };
@@ -38,12 +39,20 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
   const [quizCodeError, setQuizCodeError] = useState('');
   const [attempts, setAttempts] = useState<StudentAttempt[]>([]);
   const [attemptsError, setAttemptsError] = useState('');
+  const [classes, setClasses] = useState<StudentClass[]>([]);
+  const [classCode, setClassCode] = useState('');
+  const [classMessage, setClassMessage] = useState('');
+  const [classError, setClassError] = useState('');
+  const [joiningClass, setJoiningClass] = useState(false);
   useEffect(() => {
     let active = true;
     getStudentAttempts(token).then(rows => { if (active) { setAttempts(rows); setAttemptsError(''); } })
       .catch(error => { if (active) setAttemptsError(error instanceof Error ? error.message : t('تعذر تحميل النتائج','Could not load results')); });
     return () => { active = false; };
   }, [token]);
+  const refreshClasses = async () => { try { setClasses(await getStudentClasses(token)); } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر تحميل الفصول','Could not load classes')); } };
+  useEffect(() => { void refreshClasses(); }, [token]);
+  const joinClass = async () => { if (!classCode.trim() || joiningClass) return; setJoiningClass(true); setClassError(''); setClassMessage(''); try { const joined = await joinStudentClass(token, classCode.trim().toUpperCase()); setClassMessage(t('انضممت إلى فصل: ','You joined: ') + joined.name); setClassCode(''); await refreshClasses(); } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر الانضمام للفصل','Could not join class')); } finally { setJoiningClass(false); } };
   const openTeacherQuiz = () => { const code = quizCode.trim().toUpperCase(); if (!/^[A-Z0-9-]{4,32}$/.test(code)) { setQuizCodeError(t('اكتب كود الاختبار بشكل صحيح.','Enter a valid quiz code.')); return; } window.location.assign('/quiz/' + encodeURIComponent(code)); };
   const percent = useMemo(() => Math.round((completed.length / modules.length) * 100), [completed]);
   const selectModule = (item: Module) => {
@@ -89,6 +98,9 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
         <section className="student-module-grid">{modules.map(item => <button className="student-module-card" key={item.id} onClick={() => selectModule(item)}><span className={`student-module-icon ${item.tone}`}>{<item.icon size={27}/>}</span><b>{t(item.ar,item.en)}</b><small>{t(item.subAr,item.subEn)}</small>{completed.includes(item.id) && <CheckCircle2 className="student-done" size={17}/>}</button>)}</section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('اختبارات المدرسين','Teacher quizzes')}</h2><p>{t('ادخل كود الاختبار اللي المدرس شاركه معاك','Enter the quiz code shared by your teacher')}</p></div></div>
         <section className="student-join-quiz"><label>{t('كود الاختبار','Quiz code')}<input value={quizCode} onChange={e => {setQuizCode(e.target.value.toUpperCase());setQuizCodeError('')}} placeholder={t('مثال: ABC123','Example: ABC123')} maxLength={32}/></label><button onClick={openTeacherQuiz} disabled={!quizCode.trim()}>{t('دخول الاختبار','Open quiz')} <ChevronLeft size={17}/></button>{quizCodeError && <small role="alert">{quizCodeError}</small>}</section>
+        <div className="student-section-heading student-game-heading"><div><h2>{t('فصولي الدراسية','My classrooms')}</h2><p>{t('انضم لفصل المدرس باستخدام كود الدعوة','Join your teacher’s class with an invite code')}</p></div></div>
+        <section className="student-join-quiz student-class-join"><label>{t('كود الفصل','Class code')}<input value={classCode} onChange={e=>{setClassCode(e.target.value.toUpperCase());setClassError('');setClassMessage('')}} placeholder={t('مثال: A1B2C3','Example: A1B2C3')} maxLength={12}/></label><button onClick={()=>void joinClass()} disabled={!classCode.trim() || joiningClass}>{joiningClass?t('جاري الانضمام...','Joining...'):t('انضمام للفصل','Join class')}</button>{classError&&<small role="alert">{classError}</small>}{classMessage&&<small className="class-success" role="status">{classMessage}</small>}</section>
+        <section className="student-class-list">{classes.length===0?<p>{t('لسه ما انضمتش لأي فصل.','You have not joined a class yet.')}</p>:classes.map(cls=><article key={cls.id}><span><b>{cls.name}</b><small>{t('المدرس: ','Teacher: ')}{cls.teacher_name}</small></span><School size={20}/></article>)}</section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('نتائجي','My results')}</h2><p>{t('درجات الاختبارات التي سلّمتها من حسابك','Your submitted quiz results')}</p></div></div>
         <section className="student-results-list">
           {attemptsError ? <p role="alert">{attemptsError}</p> : attempts.length === 0 ? <p>{t('لسه ما حلّتش اختبارات مرتبطة بحسابك.','No account-linked quiz attempts yet.')}</p> : attempts.slice(0, 5).map(item => <article key={item.id}><div><b>{item.quiz_title}</b><small>{item.subject || t('اختبار','Quiz')} · {new Date(item.submitted_at).toLocaleDateString(english ? 'en-US' : 'ar-EG')}</small></div><strong>{item.score}/{item.total}<small>{item.percentage}%</small></strong></article>)}
