@@ -68,7 +68,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         const result = await apiRequest<AuthResult>(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
           method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password, referral_code: referralCode || null, account_type: accountType } : { email, password }),
         });
-        onAuthenticated(result.access_token);
+        onAuthenticated(result.access_token, result.account_type || 'teacher');
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'حدث خطأ، حاول مرة أخرى'); }
     finally { setBusy(false); }
