@@ -229,3 +229,17 @@ class AdminLoginInput(BaseModel):
 class AdminLoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class ClassQuizPendingStudent(BaseModel):
+    id: int
+    full_name: str
+    email: str
+
+
+class ClassQuizSummary(BaseModel):
+    class_student_count: int
+    submitted_student_count: int
+    pending_student_count: int
+    average_percentage: int
+    pending_students: list[ClassQuizPendingStudent]
