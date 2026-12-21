@@ -230,7 +230,7 @@ export default function App() {
     { label: t('مركز درسنا', 'DARSANA Hub'), icon: Newspaper, action: () => setView('news'), active: view === 'news' },
   ], [english, view, supportUnread, notificationUnread]);
 
-  if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode} initialStudentName={accountName}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
+  if (publicQuizCode) return <><PublicQuizPage shareCode={publicQuizCode} initialStudentName={accountName} studentToken={accountType === 'student' ? subscriptionToken : ''}/>{publicInstallAnnouncement.enabled && !announcementDismissed && <div style={{position:'fixed',bottom:12,left:12,right:12,zIndex:1000,background:'#173b35',color:'#fff',padding:14,borderRadius:14,boxShadow:'0 8px 30px #0003',display:'flex',gap:12,alignItems:'center',justifyContent:'space-between'}}><span>{publicInstallAnnouncement.message}</span><button onClick={()=>setAnnouncementDismissed(true)} style={{background:'transparent',border:0,color:'#fff',fontSize:20}}>×</button></div>}</>;
   if (isAdminRoute) return <AdminSubscriptionsPage/>;
   if (classroomInviteToken) return <LiveClassroom mode="student" inviteToken={decodeURIComponent(classroomInviteToken)} english={english}/>;
   if (window.location.pathname === '/reset-password') return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
@@ -241,7 +241,7 @@ export default function App() {
       <main className="guest-board"><Whiteboard title={t('سبورة جديدة','New whiteboard')} onBack={() => {}} english={english} plan="free" guestMode onLogin={() => setShowAuth(true)}/></main>
     </div>;
   }
-  if (accountType === 'student') return <StudentPortal studentName={accountName} english={english} onLanguage={() => setEnglish(value => !value)} onLogout={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-type'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setAccountType('teacher'); setPlan('free'); }} />;
+  if (accountType === 'student') return <StudentPortal studentName={accountName} token={subscriptionToken} english={english} onLanguage={() => setEnglish(value => !value)} onLogout={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-type'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setAccountType('teacher'); setPlan('free'); }} />;
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
     <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
       <div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('مساحة عمل المدرس', 'Teacher workspace')}</small></div><button className="close-menu" onClick={() => setMobileMenu(false)}><X size={18}/></button></div>
