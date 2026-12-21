@@ -992,6 +992,22 @@ def create_app() -> FastAPI:
         db.add(assignment); db.commit(); db.refresh(assignment)
         return {"status": "assigned", "assignment_id": assignment.id}
 
+    @app.get("/api/teacher/classes/{class_id}/quizzes", response_model=list[AssignedQuizSummary])
+    def list_class_assigned_quizzes(class_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        classroom = db.get(TeacherClass, class_id)
+        if classroom is None or classroom.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        rows = db.execute(select(ClassQuizAssignment, Quiz).join(Quiz, ClassQuizAssignment.quiz_id == Quiz.id)
+            .where(ClassQuizAssignment.class_id == class_id, ClassQuizAssignment.assigned_by_id == teacher.id)
+            .order_by(ClassQuizAssignment.assigned_at.desc())).all()
+        return [AssignedQuizSummary(id=quiz.id, title=quiz.title, subject=quiz.subject,
+            share_code=quiz.share_code, class_id=class_id, class_name=classroom.name,
+            teacher_name=teacher.full_name, assigned_at=assignment.assigned_at)
+            for assignment, quiz in rows]
+
     @app.get("/api/teacher/classes/{class_id}/quizzes/{quiz_id}/results", response_model=list[ClassQuizAttemptRecord])
     def get_class_quiz_results(class_id: int, quiz_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
         teacher = require_account(authorization, db)
