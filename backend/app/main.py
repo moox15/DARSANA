@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord, ClassQuizSummary, ClassQuizPendingStudent,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord, ClassQuizSummary, ClassQuizPendingStudent, TeacherOverviewSummary, TeacherOverviewClass, TeacherOverviewAttempt,
 )
 
 
@@ -918,6 +918,85 @@ def create_app() -> FastAPI:
         row = TeacherClass(teacher_account_id=teacher.id, name=name, join_code=code)
         db.add(row); db.commit(); db.refresh(row)
         return TeacherClassSummary(id=row.id, name=row.name, join_code=row.join_code, student_count=0, created_at=row.created_at)
+
+    @app.get("/api/teacher/overview", response_model=TeacherOverviewSummary)
+    def get_teacher_overview(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+
+        classrooms = db.scalars(
+            select(TeacherClass).where(TeacherClass.teacher_account_id == teacher.id)
+            .order_by(TeacherClass.created_at.desc())
+        ).all()
+        total_students = db.scalar(
+            select(func.count(func.distinct(ClassMembership.student_account_id)))
+            .join(TeacherClass, ClassMembership.class_id == TeacherClass.id)
+            .where(TeacherClass.teacher_account_id == teacher.id)
+        ) or 0
+        quizzes = db.scalars(select(Quiz).where(Quiz.account_id == teacher.id)).all()
+        quiz_ids = [quiz.id for quiz in quizzes]
+        assigned_quizzes = db.scalar(
+            select(func.count(ClassQuizAssignment.id))
+            .join(TeacherClass, ClassQuizAssignment.class_id == TeacherClass.id)
+            .where(TeacherClass.teacher_account_id == teacher.id, ClassQuizAssignment.assigned_by_id == teacher.id)
+        ) or 0
+        total_attempts = db.scalar(
+            select(func.count(Attempt.id)).join(Quiz, Attempt.quiz_id == Quiz.id)
+            .where(Quiz.account_id == teacher.id)
+        ) or 0
+
+        class_summaries = []
+        for classroom in classrooms:
+            student_count = db.scalar(
+                select(func.count(ClassMembership.id)).where(ClassMembership.class_id == classroom.id)
+            ) or 0
+            assigned_count = db.scalar(
+                select(func.count(ClassQuizAssignment.id)).where(
+                    ClassQuizAssignment.class_id == classroom.id,
+                    ClassQuizAssignment.assigned_by_id == teacher.id,
+                )
+            ) or 0
+            class_summaries.append(TeacherOverviewClass(
+                id=classroom.id, name=classroom.name,
+                student_count=student_count, assigned_quiz_count=assigned_count,
+            ))
+
+        recent_rows = db.execute(
+            select(Attempt, Quiz).join(Quiz, Attempt.quiz_id == Quiz.id)
+            .where(Quiz.account_id == teacher.id)
+            .order_by(Attempt.submitted_at.desc()).limit(8)
+        ).all()
+        recent_attempts = [TeacherOverviewAttempt(
+            id=attempt.id, student_name=attempt.student_name, quiz_title=quiz.title,
+            score=attempt.score, total=attempt.total,
+            percentage=round(attempt.score / max(attempt.total, 1) * 100),
+            submitted_at=attempt.submitted_at,
+        ) for attempt, quiz in recent_rows]
+
+        best_by_student_quiz = {}
+        if classrooms and quiz_ids:
+            linked_rows = db.execute(
+                select(Attempt, SubscriptionAccount)
+                .join(Quiz, Attempt.quiz_id == Quiz.id)
+                .join(SubscriptionAccount, Attempt.student_account_id == SubscriptionAccount.id)
+                .join(ClassMembership, ClassMembership.student_account_id == SubscriptionAccount.id)
+                .join(TeacherClass, TeacherClass.id == ClassMembership.class_id)
+                .where(Quiz.account_id == teacher.id, TeacherClass.teacher_account_id == teacher.id)
+            ).all()
+            for attempt, student in linked_rows:
+                key = (attempt.quiz_id, student.id)
+                percentage = round(attempt.score / max(attempt.total, 1) * 100)
+                if key not in best_by_student_quiz or percentage > best_by_student_quiz[key]:
+                    best_by_student_quiz[key] = percentage
+        average_best = round(sum(best_by_student_quiz.values()) / len(best_by_student_quiz)) if best_by_student_quiz else 0
+
+        return TeacherOverviewSummary(
+            total_classes=len(classrooms), total_students=total_students,
+            total_quizzes=len(quizzes), assigned_quizzes=assigned_quizzes,
+            total_attempts=total_attempts, average_best_percentage=average_best,
+            classes=class_summaries, recent_attempts=recent_attempts,
+        )
 
     @app.get("/api/teacher/classes", response_model=list[TeacherClassSummary])
     def list_teacher_classes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
