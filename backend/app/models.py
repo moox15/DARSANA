@@ -191,3 +191,13 @@ class PublicPost(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
     published: Mapped[bool] = mapped_column(default=False, nullable=False)
+
+
+class ClassQuizAssignment(Base):
+    __tablename__ = "class_quiz_assignments"
+    __table_args__ = (UniqueConstraint("class_id", "quiz_id", name="uq_class_quiz_assignment"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("teacher_classes.id", ondelete="CASCADE"), index=True, nullable=False)
+    quiz_id: Mapped[int] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True, nullable=False)
+    assigned_by_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
