@@ -62,6 +62,24 @@ class SubscriptionAccount(Base):
     payment_requests: Mapped[list["PaymentRequest"]] = relationship(back_populates="account", cascade="all, delete-orphan")
 
 
+class TeacherClass(Base):
+    __tablename__ = "teacher_classes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    teacher_account_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    join_code: Mapped[str] = mapped_column(String(12), unique=True, index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ClassMembership(Base):
+    __tablename__ = "class_memberships"
+    __table_args__ = (UniqueConstraint("class_id", "student_account_id", name="uq_class_student"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("teacher_classes.id", ondelete="CASCADE"), index=True, nullable=False)
+    student_account_id: Mapped[int] = mapped_column(ForeignKey("subscription_accounts.id", ondelete="CASCADE"), index=True, nullable=False)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
 class ReferralReward(Base):
     __tablename__ = "referral_rewards"
     __table_args__ = (UniqueConstraint("referrer_id", "milestone", name="uq_referral_reward_milestone"),)
