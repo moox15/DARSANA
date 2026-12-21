@@ -42,6 +42,7 @@ class SubscriptionAccount(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     access_token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    account_type: Mapped[str] = mapped_column(String(16), default="teacher", nullable=False)
     phone: Mapped[str] = mapped_column(String(32), default="", nullable=False)
     email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
