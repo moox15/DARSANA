@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GraduationCap, Mail, LockKeyhole, UserRound, ArrowLeft, Chrome } from 'lucide-react';
 import { apiRequest } from '../sharedApi';
 
-type AuthResult = { access_token: string; id: number; full_name: string; email: string; plan: 'free' | 'plus' | 'pro' };
+type AuthResult = { access_token: string; id: number; full_name: string; email: string; plan: 'free' | 'plus' | 'pro'; account_type: 'teacher' | 'student' };
 declare global {
   interface Window {
     google?: { accounts: { id: {
@@ -12,9 +12,10 @@ declare global {
   }
 }
 
-export default function AuthPage({ onAuthenticated, english = false }: { onAuthenticated: (token: string) => void; english?: boolean }) {
+export default function AuthPage({ onAuthenticated, english = false }: { onAuthenticated: (token: string, accountType: 'teacher' | 'student') => void; english?: boolean }) {
   const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => window.location.pathname === '/reset-password' ? 'reset' : 'login');
   const [name, setName] = useState('');
+  const [accountType, setAccountType] = useState<'teacher' | 'student'>('teacher');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -37,8 +38,8 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         callback: async response => {
           setBusy(true); setError('');
           try {
-            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential, referral_code: referralCode || null }) });
-            onAuthenticated(result.access_token);
+            const result = await apiRequest<AuthResult>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential: response.credential, referral_code: referralCode || null, account_type: accountType }) });
+            onAuthenticated(result.access_token, result.account_type || 'teacher');
           } catch (e) { setError(e instanceof Error ? e.message : 'Google sign-in failed'); }
           finally { setBusy(false); }
         },
@@ -65,9 +66,9 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         setMessage(result.message); setPassword(''); setMode('login'); window.history.replaceState({}, '', '/');
       } else {
         const result = await apiRequest<AuthResult>(mode === 'register' ? '/api/auth/register' : '/api/auth/login', {
-          method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password, referral_code: referralCode || null } : { email, password }),
+          method: 'POST', body: JSON.stringify(mode === 'register' ? { full_name: name, email, password, referral_code: referralCode || null, account_type: accountType } : { email, password }),
         });
-        onAuthenticated(result.access_token);
+        onAuthenticated(result.access_token, result.account_type || 'teacher');
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'حدث خطأ، حاول مرة أخرى'); }
     finally { setBusy(false); }
@@ -75,11 +76,11 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
 
   return <main className="auth-shell" dir={english ? 'ltr' : 'rtl'}>
     <section className="auth-card">
-      <div className="auth-brand"><span className="auth-mark"><GraduationCap size={27}/></span><b>DARSANA</b><small>{t('مساحة عمل المدرس','Teacher workspace')}</small></div>
+      <div className="auth-brand"><span className="auth-mark"><GraduationCap size={27}/></span><b>DARSANA</b><small>{t('منصة تعليمية للطلاب والمدرسين','Learning platform for students and teachers')}</small></div>
       <h1>{mode === 'register' ? t('أنشئ حسابك','Create your account') : mode === 'forgot' || mode === 'reset' ? t('استعادة كلمة المرور','Reset your password') : t('أهلاً بعودتك','Welcome back')}</h1>
       <p>{t('سجّل دخولك وكمّل رحلتك في التدريس.','Sign in and continue your teaching journey.')}</p>
       <form onSubmit={submit}>
-        {mode === 'register' && <label><UserRound size={16}/><input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder={t('الاسم الكامل','Full name')}/></label>}
+        {mode === 'register' && <><label><UserRound size={16}/><input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder={t('الاسم الكامل','Full name')}/></label><div className="auth-role-choice"><span>{t('أنا هنا بصفتي','I am joining as')}</span><button type="button" className={accountType === 'student' ? 'selected' : ''} onClick={() => setAccountType('student')}>{t('طالب','Student')}</button><button type="button" className={accountType === 'teacher' ? 'selected' : ''} onClick={() => setAccountType('teacher')}>{t('مدرس','Teacher')}</button></div></>}
         <label><Mail size={16}/><input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('البريد الإلكتروني','Email address')}/></label>
         {mode !== 'forgot' && <label><LockKeyhole size={16}/><input required minLength={8} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('كلمة المرور (8 أحرف على الأقل)','Password (8+ characters)')}/></label>}
         {mode === 'login' && <button type="button" className="auth-link" onClick={() => { setMode('forgot'); setError(''); setMessage(''); }}>{t('نسيت كلمة المرور؟','Forgot password?')}</button>}

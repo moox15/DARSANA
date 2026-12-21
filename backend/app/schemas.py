@@ -48,6 +48,71 @@ class AttemptRecord(BaseModel):
     submitted_at: datetime
 
 
+class TeacherClassCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class StudentClassJoinInput(BaseModel):
+    join_code: str = Field(min_length=4, max_length=12)
+
+
+class ClassQuizAssignInput(BaseModel):
+    class_id: int = Field(gt=0)
+    share_code: str = Field(min_length=4, max_length=32)
+
+
+class AssignedQuizSummary(BaseModel):
+    id: int
+    title: str
+    subject: str
+    share_code: str
+    class_id: int
+    class_name: str
+    teacher_name: str
+    assigned_at: datetime
+
+
+class ClassQuizAttemptRecord(BaseModel):
+    id: int
+    student_name: str
+    score: int
+    total: int
+    percentage: int
+    submitted_at: datetime
+
+
+class TeacherClassSummary(BaseModel):
+    id: int
+    name: str
+    join_code: str
+    student_count: int
+    created_at: datetime
+
+
+class StudentClassSummary(BaseModel):
+    id: int
+    name: str
+    teacher_name: str
+    joined_at: datetime
+
+
+class ClassStudentRecord(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    joined_at: datetime
+
+
+class StudentAttemptRecord(BaseModel):
+    id: int
+    quiz_title: str
+    subject: str
+    score: int
+    total: int
+    percentage: int
+    submitted_at: datetime
+
+
 class TeacherQuizCreated(BaseModel):
     id: int
     title: str
@@ -115,6 +180,7 @@ class RegisterInput(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=8, max_length=128)
     referral_code: str | None = Field(default=None, min_length=4, max_length=16)
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class LoginInput(BaseModel):
@@ -125,6 +191,7 @@ class LoginInput(BaseModel):
 class GoogleLoginInput(BaseModel):
     credential: str = Field(min_length=20)
     referral_code: str | None = Field(default=None, min_length=4, max_length=16)
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class AuthResponse(BaseModel):
@@ -142,6 +209,7 @@ class AuthResponse(BaseModel):
     trial_used: bool = False
     welcome_trial_review_status: str | None = None
     referral_code: str | None = None
+    account_type: Literal["teacher", "student"] = "teacher"
 
 
 class ForgotPasswordInput(BaseModel):
