@@ -221,3 +221,15 @@ export async function getClassAssignedQuizzes(token: string, classId: number): P
 export async function getClassQuizResults(token: string, classId: number, quizId: number): Promise<ClassQuizAttempt[]> {
   return apiRequest('/api/teacher/classes/' + classId + '/quizzes/' + quizId + '/results', { headers: { Authorization: 'Bearer ' + token } });
 }
+
+
+export type ClassQuizSummary = {
+  class_student_count: number;
+  submitted_student_count: number;
+  pending_student_count: number;
+  average_percentage: number;
+  pending_students: { id: number; full_name: string; email: string }[];
+};
+export async function getClassQuizSummary(token: string, classId: number, quizId: number): Promise<ClassQuizSummary> {
+  return apiRequest('/api/teacher/classes/' + classId + '/quizzes/' + quizId + '/summary', { headers: { Authorization: 'Bearer ' + token } });
+}
