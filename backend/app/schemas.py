@@ -243,3 +243,31 @@ class ClassQuizSummary(BaseModel):
     pending_student_count: int
     average_percentage: int
     pending_students: list[ClassQuizPendingStudent]
+
+
+class TeacherOverviewClass(BaseModel):
+    id: int
+    name: str
+    student_count: int
+    assigned_quiz_count: int
+
+
+class TeacherOverviewAttempt(BaseModel):
+    id: int
+    student_name: str
+    quiz_title: str
+    score: int
+    total: int
+    percentage: int
+    submitted_at: datetime
+
+
+class TeacherOverviewSummary(BaseModel):
+    total_classes: int
+    total_students: int
+    total_quizzes: int
+    assigned_quizzes: int
+    total_attempts: int
+    average_best_percentage: int
+    classes: list[TeacherOverviewClass]
+    recent_attempts: list[TeacherOverviewAttempt]
