@@ -12,7 +12,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
-from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost
+from .models import Attempt, PaymentRequest, Quiz, SubscriptionAccount, TrialRequest, SupportConversation, SupportMessage, ReferralReward, AppSetting, AdminNotification, TeacherNotificationRead, PublicPost, TeacherClass, ClassMembership
 from .auth import router as auth_router
 from .live_classroom import router as live_classroom_router
 from .schemas import (
@@ -20,6 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord,
 )
 
 
@@ -904,6 +905,72 @@ def create_app() -> FastAPI:
             score=score, total=total, percentage=round(score / total * 100),
             submitted_at=attempt.submitted_at,
         )
+
+    @app.post("/api/teacher/classes", response_model=TeacherClassSummary, status_code=201)
+    def create_teacher_class(payload: TeacherClassCreate, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        name = payload.name.strip()
+        code = secrets.token_hex(3).upper()
+        while db.scalar(select(TeacherClass.id).where(TeacherClass.join_code == code)) is not None:
+            code = secrets.token_hex(3).upper()
+        row = TeacherClass(teacher_account_id=teacher.id, name=name, join_code=code)
+        db.add(row); db.commit(); db.refresh(row)
+        return TeacherClassSummary(id=row.id, name=row.name, join_code=row.join_code, student_count=0, created_at=row.created_at)
+
+    @app.get("/api/teacher/classes", response_model=list[TeacherClassSummary])
+    def list_teacher_classes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        rows = db.scalars(select(TeacherClass).where(TeacherClass.teacher_account_id == teacher.id).order_by(TeacherClass.created_at.desc())).all()
+        return [TeacherClassSummary(id=row.id, name=row.name, join_code=row.join_code,
+            student_count=db.scalar(select(func.count(ClassMembership.id)).where(ClassMembership.class_id == row.id)) or 0,
+            created_at=row.created_at) for row in rows]
+
+    @app.get("/api/teacher/classes/{class_id}/students", response_model=list[ClassStudentRecord])
+    def list_class_students(class_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        row = db.get(TeacherClass, class_id)
+        if row is None or row.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        joined = db.execute(select(ClassMembership, SubscriptionAccount).join(SubscriptionAccount, ClassMembership.student_account_id == SubscriptionAccount.id)
+            .where(ClassMembership.class_id == class_id).order_by(ClassMembership.joined_at.desc())).all()
+        return [ClassStudentRecord(id=student.id, full_name=student.full_name, email=student.email or "", joined_at=membership.joined_at)
+            for membership, student in joined]
+
+    @app.post("/api/student/classes/join", response_model=StudentClassSummary, status_code=201)
+    def join_student_class(payload: dict, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        student = require_account(authorization, db)
+        if (student.account_type or "teacher") != "student":
+            raise HTTPException(status_code=403, detail="Student account required")
+        code = str(payload.get("join_code") or "").strip().upper()
+        if not code or len(code) > 12:
+            raise HTTPException(status_code=422, detail="Enter a valid class code")
+        row = db.scalar(select(TeacherClass).where(TeacherClass.join_code == code))
+        if row is None:
+            raise HTTPException(status_code=404, detail="Class code not found")
+        existing = db.scalar(select(ClassMembership).where(ClassMembership.class_id == row.id, ClassMembership.student_account_id == student.id))
+        if existing is None:
+            existing = ClassMembership(class_id=row.id, student_account_id=student.id)
+            db.add(existing); db.commit(); db.refresh(existing)
+        teacher = db.get(SubscriptionAccount, row.teacher_account_id)
+        return StudentClassSummary(id=row.id, name=row.name, teacher_name=teacher.full_name if teacher else "", joined_at=existing.joined_at)
+
+    @app.get("/api/student/classes", response_model=list[StudentClassSummary])
+    def list_student_classes(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        student = require_account(authorization, db)
+        if (student.account_type or "teacher") != "student":
+            raise HTTPException(status_code=403, detail="Student account required")
+        joined = db.execute(select(ClassMembership, TeacherClass, SubscriptionAccount)
+            .join(TeacherClass, ClassMembership.class_id == TeacherClass.id)
+            .join(SubscriptionAccount, TeacherClass.teacher_account_id == SubscriptionAccount.id)
+            .where(ClassMembership.student_account_id == student.id).order_by(ClassMembership.joined_at.desc())).all()
+        return [StudentClassSummary(id=cls.id, name=cls.name, teacher_name=teacher.full_name, joined_at=membership.joined_at)
+            for membership, cls, teacher in joined]
 
     @app.get("/api/student/attempts", response_model=list[StudentAttemptRecord])
     def get_student_attempts(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
