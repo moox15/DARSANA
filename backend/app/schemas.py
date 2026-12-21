@@ -52,6 +52,10 @@ class TeacherClassCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
 
 
+class StudentClassJoinInput(BaseModel):
+    join_code: str = Field(min_length=4, max_length=12)
+
+
 class TeacherClassSummary(BaseModel):
     id: int
     name: str
