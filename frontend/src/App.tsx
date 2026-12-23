@@ -13,6 +13,7 @@ import { getSubscription, getTeacherAccount, getTeacherSupportUnread, getInstall
 import StudentPortal from './components/StudentPortal';
 import ClassroomsPage from './components/ClassroomsPage';
 import TeacherOverviewPage from './components/TeacherOverviewPage';
+import WelcomePage from './components/WelcomePage';
 
 type View = 'home' | 'board' | 'library' | 'quiz' | 'subscriptions' | 'support' | 'settings' | 'notifications' | 'news' | 'live' | 'classes';
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -86,7 +87,10 @@ async function deleteLocalLesson(id: string): Promise<void> {
 
 export default function App() {
   const [view, setView] = useState<View>('board');
-  const [showAuth, setShowAuth] = useState(false);
+  const [showAuth, setShowAuth] = useState(() => /\/(student|teacher)\/(login|register)$/.test(window.location.pathname));
+  const [authRole, setAuthRole] = useState<'teacher' | 'student'>(() => window.location.pathname.startsWith('/student/') ? 'student' : 'teacher');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>(() => window.location.pathname.endsWith('/register') ? 'register' : 'login');
+  const [showGuestBoard, setShowGuestBoard] = useState(false);
   const [subscriptionToken, setSubscriptionToken] = useState(() => localStorage.getItem('darsana-subscription-token') || '');
   const [plan, setPlan] = useState<Plan>('free');
   const [accountType, setAccountType] = useState<'teacher' | 'student'>(() => localStorage.getItem('darsana-account-type') === 'student' ? 'student' : 'teacher');
@@ -238,11 +242,12 @@ export default function App() {
   if (classroomInviteToken) return <LiveClassroom mode="student" inviteToken={decodeURIComponent(classroomInviteToken)} english={english}/>;
   if (window.location.pathname === '/reset-password') return <AuthPage onAuthenticated={saveSubscriptionToken} english={english}/>;
   if (!subscriptionToken) {
-    if (showAuth) return <AuthPage onAuthenticated={(value, role) => { saveSubscriptionToken(value, role); setShowAuth(false); setView('board'); }} english={english}/>;
-    return <div className={english ? 'app english guest-app' : 'app guest-app'} dir={english ? 'ltr' : 'rtl'}>
-      <header className="guest-topbar"><div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('سبورة ذكية مجانية','Free smart whiteboard')}</small></div></div><button className="primary-btn" onClick={() => setShowAuth(true)}>{t('تسجيل الدخول للمميزات الإضافية','Sign in for more features')}</button></header>
-      <main className="guest-board"><Whiteboard title={t('سبورة جديدة','New whiteboard')} onBack={() => {}} english={english} plan="free" guestMode onLogin={() => setShowAuth(true)}/></main>
+    if (showAuth) return <AuthPage initialRole={authRole} initialMode={authMode} onAuthenticated={(value, role) => { saveSubscriptionToken(value, role); setShowAuth(false); setView(role === 'student' ? 'home' : 'board'); window.history.replaceState({}, '', role === 'student' ? '/student' : '/teacher'); }} english={english}/>;
+    if (showGuestBoard) return <div className={english ? 'app english guest-app' : 'app guest-app'} dir={english ? 'ltr' : 'rtl'}>
+      <header className="guest-topbar"><div className="brand"><div className="brand-mark">د</div><div><b>DARSANA</b><small>{t('سبورة ذكية مجانية','Free smart whiteboard')}</small></div></div><button className="primary-btn" onClick={() => setShowGuestBoard(false)}>{t('العودة','Back')}</button></header>
+      <main className="guest-board"><Whiteboard title={t('سبورة جديدة','New whiteboard')} onBack={() => setShowGuestBoard(false)} english={english} plan="free" guestMode onLogin={() => { setAuthRole('teacher'); setAuthMode('register'); setShowAuth(true); }}/></main>
     </div>;
+    return <WelcomePage english={english} onTryBoard={() => setShowGuestBoard(true)} onEnter={(role, mode) => { setAuthRole(role); setAuthMode(mode); setShowAuth(true); window.history.pushState({}, '', '/' + role + '/' + (mode === 'register' ? 'register' : 'login')); }}/>;
   }
   if (accountType === 'student') return <StudentPortal studentName={accountName} token={subscriptionToken} english={english} onLanguage={() => setEnglish(value => !value)} onLogout={() => { localStorage.removeItem('darsana-subscription-token'); localStorage.removeItem('darsana-account-type'); localStorage.removeItem('darsana-account-name'); setAccountName(''); setSubscriptionToken(''); setAccountType('teacher'); setPlan('free'); }} />;
   return <div className={english ? 'app english' : 'app'} dir={english ? 'ltr' : 'rtl'}>
