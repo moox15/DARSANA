@@ -753,3 +753,10 @@ table{max-width:100%}
 .student-learning-stats article{padding:16px 18px;border:1px solid #e9eee9;border-radius:17px;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .student-learning-stats article span{font-size:11px;color:#84928b}.student-learning-stats article b{font:800 23px 'DM Sans';color:#245d4b}
 @media(max-width:560px){.student-learning-stats{gap:7px}.student-learning-stats article{padding:12px 9px;align-items:flex-start;flex-direction:column}.student-learning-stats article span{font-size:10px}.student-learning-stats article b{font-size:20px}}
+
+
+.welcome-page button{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
+.welcome-page button:hover{transform:translateY(-2px);box-shadow:0 9px 22px #1c4c3918}
+.welcome-page button:focus-visible,.welcome-page a:focus-visible{outline:3px solid #d9a85d;outline-offset:3px}
+.welcome-role-card{transition:transform .2s ease,box-shadow .2s ease}
+.welcome-role-card:hover{transform:translateY(-3px);box-shadow:0 18px 42px #1e473313}
