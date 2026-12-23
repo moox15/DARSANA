@@ -20,7 +20,7 @@ from .schemas import (
     PaymentRequestCreate, PaymentRequestCreated, PublicQuestion, PublicQuiz,
     QuizCreate, SubscriptionStatus, TeacherQuizCreated, TeacherQuizSummary,
     AdminLoginInput, AdminLoginResponse, StudentAttemptRecord,
-    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord, ClassQuizSummary, ClassQuizPendingStudent, TeacherOverviewSummary, TeacherOverviewClass, TeacherOverviewAttempt,
+    TeacherClassCreate, TeacherClassSummary, StudentClassSummary, ClassStudentRecord, StudentClassJoinInput, ClassQuizAssignInput, AssignedQuizSummary, ClassQuizAttemptRecord, ClassQuizSummary, ClassQuizPendingStudent, TeacherOverviewSummary, TeacherOverviewClass, TeacherOverviewAttempt, StudentPerformanceSummary,
 )
 
 
@@ -1020,6 +1020,50 @@ def create_app() -> FastAPI:
             .where(ClassMembership.class_id == class_id).order_by(ClassMembership.joined_at.desc())).all()
         return [ClassStudentRecord(id=student.id, full_name=student.full_name, email=student.email or "", joined_at=membership.joined_at)
             for membership, student in joined]
+
+    @app.get("/api/teacher/classes/{class_id}/students/{student_id}/performance", response_model=StudentPerformanceSummary)
+    def get_class_student_performance(class_id: int, student_id: int, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
+        teacher = require_account(authorization, db)
+        if (teacher.account_type or "teacher") != "teacher":
+            raise HTTPException(status_code=403, detail="Teacher account required")
+        classroom = db.get(TeacherClass, class_id)
+        if classroom is None or classroom.teacher_account_id != teacher.id:
+            raise HTTPException(status_code=404, detail="Class not found")
+        student = db.get(SubscriptionAccount, student_id)
+        if student is None or (student.account_type or "teacher") != "student":
+            raise HTTPException(status_code=404, detail="Student not found")
+        membership = db.scalar(select(ClassMembership).where(
+            ClassMembership.class_id == class_id,
+            ClassMembership.student_account_id == student_id,
+        ))
+        if membership is None:
+            raise HTTPException(status_code=404, detail="Student is not a member of this class")
+        rows = db.execute(
+            select(Attempt, Quiz)
+            .join(Quiz, Attempt.quiz_id == Quiz.id)
+            .join(ClassQuizAssignment, ClassQuizAssignment.quiz_id == Quiz.id)
+            .where(
+                Attempt.student_account_id == student_id,
+                ClassQuizAssignment.class_id == class_id,
+                ClassQuizAssignment.assigned_by_id == teacher.id,
+                Quiz.account_id == teacher.id,
+            )
+            .order_by(Attempt.submitted_at.asc())
+        ).all()
+        attempts = [StudentAttemptRecord(
+            id=attempt.id, quiz_title=quiz.title, subject=quiz.subject or "",
+            score=attempt.score, total=attempt.total,
+            percentage=round(attempt.score / max(attempt.total, 1) * 100),
+            submitted_at=attempt.submitted_at,
+        ) for attempt, quiz in rows]
+        percentages = [item.percentage for item in attempts]
+        return StudentPerformanceSummary(
+            student_id=student.id, student_name=student.full_name, class_name=classroom.name,
+            attempts_count=len(attempts),
+            average_percentage=round(sum(percentages) / len(percentages)) if percentages else 0,
+            best_percentage=max(percentages) if percentages else 0,
+            attempts=attempts,
+        )
 
     @app.post("/api/student/classes/join", response_model=StudentClassSummary, status_code=201)
     def join_student_class(payload: StudentClassJoinInput, authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
