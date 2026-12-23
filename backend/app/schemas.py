@@ -271,3 +271,13 @@ class TeacherOverviewSummary(BaseModel):
     average_best_percentage: int
     classes: list[TeacherOverviewClass]
     recent_attempts: list[TeacherOverviewAttempt]
+
+
+class StudentPerformanceSummary(BaseModel):
+    student_id: int
+    student_name: str
+    class_name: str
+    attempts_count: int
+    average_percentage: int
+    best_percentage: int
+    attempts: list[StudentAttemptRecord]

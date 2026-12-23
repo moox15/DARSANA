@@ -248,3 +248,13 @@ export type TeacherOverview = {
 export async function getTeacherOverview(token: string): Promise<TeacherOverview> {
   return apiRequest('/api/teacher/overview', { headers: { Authorization: 'Bearer ' + token } });
 }
+
+
+export type StudentPerformance = {
+  student_id: number; student_name: string; class_name: string;
+  attempts_count: number; average_percentage: number; best_percentage: number;
+  attempts: { id: number; quiz_title: string; subject: string; score: number; total: number; percentage: number; submitted_at: string }[];
+};
+export async function getClassStudentPerformance(token: string, classId: number, studentId: number): Promise<StudentPerformance> {
+  return apiRequest('/api/teacher/classes/' + classId + '/students/' + studentId + '/performance', { headers: { Authorization: 'Bearer ' + token } });
+}

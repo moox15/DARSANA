@@ -57,6 +57,11 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
   const joinClass = async () => { if (!classCode.trim() || joiningClass) return; setJoiningClass(true); setClassError(''); setClassMessage(''); try { const joined = await joinStudentClass(token, classCode.trim().toUpperCase()); setClassMessage(t('انضممت إلى فصل: ','You joined: ') + joined.name); setClassCode(''); await refreshClasses(); try { setAssignedQuizzes(await getStudentAssignedQuizzes(token)); } catch { /* keep existing assigned quizzes */ } } catch (error) { setClassError(error instanceof Error ? error.message : t('تعذر الانضمام للفصل','Could not join class')); } finally { setJoiningClass(false); } };
   const openTeacherQuiz = () => { const code = quizCode.trim().toUpperCase(); if (!/^[A-Z0-9-]{4,32}$/.test(code)) { setQuizCodeError(t('اكتب كود الاختبار بشكل صحيح.','Enter a valid quiz code.')); return; } window.location.assign('/quiz/' + encodeURIComponent(code)); };
   const percent = useMemo(() => Math.round((completed.length / modules.length) * 100), [completed]);
+  const performanceSummary = useMemo(() => ({
+    attempts: attempts.length,
+    average: attempts.length ? Math.round(attempts.reduce((sum, item) => sum + item.percentage, 0) / attempts.length) : 0,
+    best: attempts.length ? Math.max(...attempts.map(item => item.percentage)) : 0,
+  }), [attempts]);
   const selectModule = (item: Module) => {
     setActiveModule(item);
     setTab('library');
@@ -96,6 +101,11 @@ export default function StudentPortal({ studentName, token, english, onLanguage,
           <div className="student-hero-art"><div className="student-dice">🎲</div><span>✦</span></div>
         </section>
         <section className="student-progress-card"><div><b>{t('كمّل من حيث وقفت','Continue where you left off')}</b><span>{t('تقدّمك في استكشاف المنصة','Your platform exploration')}</span></div><strong>{percent}%</strong><div className="student-progress-track"><i style={{width:percent+'%'}}/></div></section>
+        <section className="student-learning-stats">
+          <article><span>{t('اختبارات تم حلها','Quizzes completed')}</span><b>{performanceSummary.attempts}</b></article>
+          <article><span>{t('متوسط درجاتك','Average score')}</span><b>{performanceSummary.average}%</b></article>
+          <article><span>{t('أفضل نتيجة','Best result')}</span><b>{performanceSummary.best}%</b></article>
+        </section>
         <div className="student-section-heading"><div><h2>{t('اختار هتتعلم إيه','What would you like to explore?')}</h2><p>{t('مساحات ممتعة للتعلّم والاكتشاف','Fun spaces to learn and discover')}</p></div></div>
         <section className="student-module-grid">{modules.map(item => <button className="student-module-card" key={item.id} onClick={() => selectModule(item)}><span className={`student-module-icon ${item.tone}`}>{<item.icon size={27}/>}</span><b>{t(item.ar,item.en)}</b><small>{t(item.subAr,item.subEn)}</small>{completed.includes(item.id) && <CheckCircle2 className="student-done" size={17}/>}</button>)}</section>
         <div className="student-section-heading student-game-heading"><div><h2>{t('اختبارات المدرسين','Teacher quizzes')}</h2><p>{t('ادخل كود الاختبار اللي المدرس شاركه معاك','Enter the quiz code shared by your teacher')}</p></div></div>

@@ -12,10 +12,10 @@ declare global {
   }
 }
 
-export default function AuthPage({ onAuthenticated, english = false }: { onAuthenticated: (token: string, accountType: 'teacher' | 'student') => void; english?: boolean }) {
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => window.location.pathname === '/reset-password' ? 'reset' : 'login');
+export default function AuthPage({ onAuthenticated, english = false, initialRole = 'teacher', initialMode = 'login' }: { onAuthenticated: (token: string, accountType: 'teacher' | 'student') => void; english?: boolean; initialRole?: 'teacher' | 'student'; initialMode?: 'login' | 'register' }) {
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => window.location.pathname === '/reset-password' ? 'reset' : initialMode);
   const [name, setName] = useState('');
-  const [accountType, setAccountType] = useState<'teacher' | 'student'>('teacher');
+  const [accountType, setAccountType] = useState<'teacher' | 'student'>(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -78,7 +78,7 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
     <section className="auth-card">
       <div className="auth-brand"><span className="auth-mark"><GraduationCap size={27}/></span><b>DARSANA</b><small>{t('منصة تعليمية للطلاب والمدرسين','Learning platform for students and teachers')}</small></div>
       <h1>{mode === 'register' ? t('أنشئ حسابك','Create your account') : mode === 'forgot' || mode === 'reset' ? t('استعادة كلمة المرور','Reset your password') : t('أهلاً بعودتك','Welcome back')}</h1>
-      <p>{t('سجّل دخولك وكمّل رحلتك في التدريس.','Sign in and continue your teaching journey.')}</p>
+      <p>{t(initialRole === 'student' ? 'سجّل دخولك وكمّل رحلتك التعليمية.' : 'سجّل دخولك وكمّل رحلتك في التدريس.', initialRole === 'student' ? 'Sign in and continue your learning journey.' : 'Sign in and continue your teaching journey.')}</p>
       <form onSubmit={submit}>
         {mode === 'register' && <><label><UserRound size={16}/><input required minLength={2} maxLength={120} value={name} onChange={e => setName(e.target.value)} placeholder={t('الاسم الكامل','Full name')}/></label><div className="auth-role-choice"><span>{t('أنا هنا بصفتي','I am joining as')}</span><button type="button" className={accountType === 'student' ? 'selected' : ''} onClick={() => setAccountType('student')}>{t('طالب','Student')}</button><button type="button" className={accountType === 'teacher' ? 'selected' : ''} onClick={() => setAccountType('teacher')}>{t('مدرس','Teacher')}</button></div></>}
         <label><Mail size={16}/><input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder={t('البريد الإلكتروني','Email address')}/></label>
@@ -93,6 +93,6 @@ export default function AuthPage({ onAuthenticated, english = false }: { onAuthe
         {mode === 'register' ? t('لديك حساب بالفعل؟ تسجيل الدخول','Already have an account? Sign in') : mode === 'forgot' || mode === 'reset' ? t('العودة لتسجيل الدخول','Back to sign in') : t('ليس لديك حساب؟ أنشئ حسابًا','New to DARSANA? Create an account')}
       </button>
     </section>
-    <footer className="auth-footer">DARSANA · {t('كل أدوات المدرس في مكان واحد','Every teaching tool in one place')}</footer>
+    <footer className="auth-footer">DARSANA · {t(initialRole === 'student' ? 'رحلتك التعليمية في مكان واحد' : 'كل أدوات المدرس في مكان واحد', initialRole === 'student' ? 'Your learning journey in one place' : 'Every teaching tool in one place')}</footer>
   </main>;
 }
